@@ -19,3 +19,7 @@
     "multer": "^2.5.0"
   }
 }
+
+"script": {
+  "start": "node index.js"
+}
