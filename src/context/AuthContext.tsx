@@ -2,6 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { PetType, User } from '../types'
 import { api, errorText, getToken, setToken } from '../lib/api'
 import { TEST_TOKEN } from '../lib/testingMode'
+import { clearCachedAccount, readCachedUser, writeCachedUser } from '../lib/cache'
+import { resetSessionSync, seedSession, startSessionSync } from '../lib/sessionSync'
+import { replaceRouteUrl } from '../hooks/useRoute'
 import { useToast } from './ToastContext'
 
 export interface SignupInput {
@@ -43,36 +46,86 @@ export function useAuth() {
 
 interface AuthResponse { token: string; user: User }
 
+const isUnauthorized = (e: unknown) => typeof e === 'object' && e !== null && (e as { status?: number }).status === 401
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const toast = useToast()
-  const [user, setUser] = useState<User | null>(null)
-  const [loading, setLoading] = useState(() => getToken() !== null)
+  // Render a cached profile immediately, then validate it against MongoDB in the background.
+  const [boot] = useState(() => {
+    if (getToken() === null) return { user: null as User | null, loading: false }
+    const cached = readCachedUser()
+    return { user: cached, loading: cached === null }
+  })
+  const [user, setUser] = useState<User | null>(boot.user)
+  const [loading, setLoading] = useState(boot.loading)
 
   // Restore the session from the saved token.
   useEffect(() => {
-    if (!getToken()) return
-    api<User>('/auth/me')
-      .then(setUser)
-      .catch(() => setToken(null))
-      .finally(() => setLoading(false))
+    if (getToken() === null) {
+      setLoading(false)
+      return
+    }
+    const sync = startSessionSync()
+    if (!sync) {
+      setLoading(false)
+      return
+    }
+    let cancelled = false
+    sync.user
+      .then((fresh) => {
+        if (cancelled) return
+        writeCachedUser(fresh)
+        setUser(fresh)
+      })
+      .catch((e) => {
+        if (cancelled) return
+        if (isUnauthorized(e)) {
+          resetSessionSync()
+          setToken(null)
+          writeCachedUser(null)
+          setUser(null)
+        } else if (!readCachedUser()) {
+          // No cached profile to fall back to. Stop the spinner so the user gets a
+          // clear error instead of waiting forever when the API is waking up.
+          setUser(null)
+          toast(errorText(e), 'error')
+        } else {
+          toast('Showing saved data while the server reconnects.', 'error')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const startSession = (res: AuthResponse, nextRoute: string) => {
+  const startSession = (res: AuthResponse, nextRoute: 'addpet') => {
     setToken(res.token)
+    seedSession(res.token, res.user)
+    writeCachedUser(res.user)
+    setLoading(false)
     setUser(res.user)
-    window.location.hash = nextRoute
+    replaceRouteUrl(nextRoute)
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
   }
 
   const loginTestMode = useCallback(async () => {
     try {
       setToken(TEST_TOKEN)
       // With the testing token saved, api() routes this call to localStorage.
-      setUser(await api<User>('/auth/me'))
+      const testUser = await api<User>('/auth/me')
+      seedSession(TEST_TOKEN, testUser)
+      writeCachedUser(testUser)
       setLoading(false)
-      window.location.hash = '/addpet'
+      setUser(testUser)
+      replaceRouteUrl('addpet')
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
       return null
     } catch (e) {
       setToken(null)
+      resetSessionSync()
+      writeCachedUser(null)
       setLoading(false)
       return errorText(e)
     }
@@ -80,7 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signup = useCallback(async (input: SignupInput) => {
     try {
-      startSession(await api<AuthResponse>('/auth/signup', 'POST', input), '/addpet')
+      startSession(await api<AuthResponse>('/auth/signup', 'POST', input), 'addpet')
       return null
     } catch (e) {
       return errorText(e)
@@ -89,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     try {
-      startSession(await api<AuthResponse>('/auth/login', 'POST', { email, password }), '/addpet')
+      startSession(await api<AuthResponse>('/auth/login', 'POST', { email, password }), 'addpet')
       return null
     } catch (e) {
       return errorText(e)
@@ -102,10 +155,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const body = { ...patch }
       if ('avatar' in patch && !patch.avatar) body.avatar = '' // empty string clears the photo
       const previous = user
-      setUser({ ...user, ...body })
+      const optimistic = { ...user, ...body }
+      setUser(optimistic)
+      writeCachedUser(optimistic)
       api<User>('/auth/profile', 'PATCH', body)
-        .then(setUser)
-        .catch((e) => { setUser(previous); toast(errorText(e), 'error') })
+        .then((saved) => {
+          setUser(saved)
+          writeCachedUser(saved)
+        })
+        .catch((e) => {
+          setUser(previous)
+          writeCachedUser(previous)
+          toast(errorText(e), 'error')
+        })
     },
     [user, toast],
   )
@@ -121,8 +183,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     setToken(null)
+    resetSessionSync()
+    writeCachedUser(null)
+    setLoading(false)
     setUser(null)
-    window.location.hash = ''
+    replaceRouteUrl('home')
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
   }, [])
 
   const deleteAccount = useCallback(() => {
@@ -130,6 +196,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api('/auth/account', 'DELETE')
       .then(() => {
         try { localStorage.removeItem(`petnexa:cart:${user.id}`) } catch { /* ignore */ }
+        clearCachedAccount(user.id)
         logout()
       })
       .catch((e) => toast(errorText(e), 'error'))

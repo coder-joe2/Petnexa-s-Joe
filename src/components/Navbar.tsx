@@ -23,6 +23,9 @@ const PUBLIC_NAV: { route: Route; label: string; icon: LucideIcon }[] = [
 
 interface Props { route: Route; onNavigate: (r: Route) => void }
 
+const isActiveRoute = (current: Route, target: Route) =>
+  current === target || (target === 'addpet' && (current === 'home' || current === 'login' || current === 'register'))
+
 function PublicNavbar({ route, onNavigate }: Props) {
   const [menu, setMenu] = useState(false)
 
@@ -38,18 +41,22 @@ function PublicNavbar({ route, onNavigate }: Props) {
         </button>
 
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
-          {PUBLIC_NAV.map(({ route: r, label, icon: Icon }) => (
-            <button
-              key={r}
-              onClick={() => onNavigate(r)}
-              className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
-                route === r ? 'bg-ink-900 text-white' : 'text-ink-700 hover:bg-ink-50'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-            </button>
-          ))}
+          {PUBLIC_NAV.map(({ route: r, label, icon: Icon }) => {
+            const active = isActiveRoute(route, r)
+            return (
+              <button
+                key={r}
+                onClick={() => onNavigate(r)}
+                aria-current={active ? 'page' : undefined}
+                className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
+                  active ? 'bg-ink-900 text-white' : 'text-ink-700 hover:bg-ink-50'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            )
+          })}
         </nav>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -68,16 +75,20 @@ function PublicNavbar({ route, onNavigate }: Props) {
       {menu && (
         <nav className="animate-slide-down border-t border-ink-100 bg-white px-4 pb-5 pt-3 lg:hidden" aria-label="Mobile">
           <div className="grid gap-1">
-            {PUBLIC_NAV.map(({ route: r, label, icon: Icon }) => (
-              <button
-                key={r}
-                onClick={() => onNavigate(r)}
-                className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold ${route === r ? 'bg-ink-900 text-white' : 'text-ink-800 hover:bg-ink-50'}`}
-              >
-                <Icon className="h-5 w-5" />
-                {label}
-              </button>
-            ))}
+            {PUBLIC_NAV.map(({ route: r, label, icon: Icon }) => {
+              const active = isActiveRoute(route, r)
+              return (
+                <button
+                  key={r}
+                  onClick={() => onNavigate(r)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold ${active ? 'bg-ink-900 text-white' : 'text-ink-800 hover:bg-ink-50'}`}
+                >
+                  <Icon className="h-5 w-5" />
+                  {label}
+                </button>
+              )
+            })}
           </div>
         </nav>
       )}
@@ -122,18 +133,22 @@ function AuthedNavbar({ route, onNavigate }: Props) {
         </button>
 
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
-          {authedNav.map(({ route: r, label, icon: Icon }) => (
-            <button
-              key={r}
-              onClick={() => onNavigate(r)}
-              className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
-                route === r ? 'bg-ink-900 text-white' : 'text-ink-700 hover:bg-ink-50'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-            </button>
-          ))}
+          {authedNav.map(({ route: r, label, icon: Icon }) => {
+            const active = isActiveRoute(route, r)
+            return (
+              <button
+                key={r}
+                onClick={() => onNavigate(r)}
+                aria-current={active ? 'page' : undefined}
+                className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
+                  active ? 'bg-ink-900 text-white' : 'text-ink-700 hover:bg-ink-50'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            )
+          })}
         </nav>
 
         <div className="flex items-center gap-2">
@@ -180,16 +195,20 @@ function AuthedNavbar({ route, onNavigate }: Props) {
             </div>
           </div>
           <div className="grid gap-1">
-            {[...authedNav, { route: 'profile' as Route, label: 'My profile', icon: UserIcon }].map(({ route: r, label, icon: Icon }) => (
-              <button
-                key={r}
-                onClick={() => onNavigate(r)}
-                className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold ${route === r ? 'bg-ink-900 text-white' : 'text-ink-800 hover:bg-ink-50'}`}
-              >
-                <Icon className="h-5 w-5" />
-                {label}
-              </button>
-            ))}
+            {[...authedNav, { route: 'profile' as Route, label: 'My profile', icon: UserIcon }].map(({ route: r, label, icon: Icon }) => {
+              const active = isActiveRoute(route, r)
+              return (
+                <button
+                  key={r}
+                  onClick={() => onNavigate(r)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold ${active ? 'bg-ink-900 text-white' : 'text-ink-800 hover:bg-ink-50'}`}
+                >
+                  <Icon className="h-5 w-5" />
+                  {label}
+                </button>
+              )
+            })}
             <button onClick={logout} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-red-600 hover:bg-red-50">
               <LogOut className="h-5 w-5" /> Log out
             </button>

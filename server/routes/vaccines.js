@@ -1,11 +1,17 @@
 import { Router } from 'express'
 import { Pet, Vaccine } from '../models.js'
 import { requireAuth } from '../middleware.js'
+import { toClient } from '../serialize.js'
 
 const r = Router()
 r.use(requireAuth)
 
-r.get('/', async (req, res) => res.json(await Vaccine.find({ ownerId: req.userId })))
+r.get('/', async (req, res) => {
+  const vaccines = await Vaccine.find({ ownerId: req.userId })
+    .select('petId name dueDate givenDate createdAt updatedAt')
+    .lean()
+  res.json(vaccines.map(toClient))
+})
 
 r.post('/', async (req, res) => {
   const { petId, name, dueDate, givenDate } = req.body ?? {}

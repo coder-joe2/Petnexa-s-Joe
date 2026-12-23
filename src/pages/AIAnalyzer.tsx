@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { Activity, AlertTriangle, Check, EyeOff, Lightbulb, Loader2, PawPrint, RotateCcw, Sparkles, UploadCloud, Video } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
-import PetCareChatBox from '../components/PetCareChatBox'
 import { useToast } from '../context/ToastContext'
 import { apiForm, errorText } from '../lib/api'
 import { EMOTIONS } from '../data'
@@ -320,8 +319,6 @@ export default function AIAnalyzer() {
           )}
         </div>
       </div>
-
-      <PetCareChatBox />
     </div>
   )
 }

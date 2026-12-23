@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { Pet, Vaccine } from '../models.js'
 import { requireAuth } from '../middleware.js'
+import { toClient } from '../serialize.js'
 
 const r = Router()
 r.use(requireAuth)
@@ -9,7 +10,14 @@ r.use(requireAuth)
 const FIELDS = ['name', 'type', 'breed', 'gender', 'birthDate', 'emergency', 'isLost']
 const pick = (body = {}) => Object.fromEntries(FIELDS.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]))
 
-r.get('/', async (req, res) => res.json(await Pet.find({ ownerId: req.userId }).sort({ createdAt: 1 })))
+r.get('/', async (req, res) => {
+  // Lean projection: only fields the app shows, served by the ownerId+createdAt index.
+  const pets = await Pet.find({ ownerId: req.userId })
+    .sort({ createdAt: 1 })
+    .select('name type breed gender birthDate emergency isLost publicId createdAt updatedAt')
+    .lean()
+  res.json(pets.map(toClient))
+})
 
 r.post('/', async (req, res) => {
   if (!req.body?.name?.trim()) return res.status(400).json({ error: 'Enter your pet\u2019s name.' })

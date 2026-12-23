@@ -22,8 +22,15 @@ import Profile from './pages/Profile'
 import PublicPet from './pages/PublicPet'
 
 function Shell() {
-  const { route, go } = useRoute()
+  const { route, go, replace } = useRoute()
   const { isTesting } = useAuth()
+  // The entry view ("/", "/home", "/addpet" or auth paths) is the Add Pet tab for signed-in users.
+  const shellRoute: Route = route === 'home' || route === 'login' || route === 'register' ? 'addpet' : route
+
+  // Canonicalize the URL without adding a history entry so back/swipe-back keeps the exact entry.
+  useEffect(() => {
+    if (shellRoute !== route) replace(shellRoute)
+  }, [shellRoute, route, replace])
 
   const pages: Record<Route, JSX.Element> = {
     home: <AddPet onNavigate={go} />,
@@ -42,7 +49,7 @@ function Shell() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <Navbar route={route} onNavigate={go} />
+      <Navbar route={shellRoute} onNavigate={go} />
       {isTesting && (
         <div className="border-b border-amber-200 bg-amber-50 text-amber-800" role="status">
           <p className="container-x flex items-center justify-center gap-2 py-2 text-center text-xs font-semibold sm:text-sm">
@@ -50,7 +57,7 @@ function Shell() {
           </p>
         </div>
       )}
-      <main key={route} className="flex-1 animate-fade-in">{pages[route]}</main>
+      <main key={shellRoute} className="flex-1 animate-fade-in">{pages[shellRoute]}</main>
       <Footer onNavigate={go} />
       <CartDrawer />
       <ChatWidget />
@@ -61,14 +68,14 @@ function Shell() {
 const PUBLIC_ROUTES: Route[] = ['home', 'features', 'about']
 
 function PublicShell() {
-  const { route, go } = useRoute()
+  const { route, go, replace } = useRoute()
   const isPublic = PUBLIC_ROUTES.includes(route)
   const isLogin = route === 'login'
 
   // A guest who opens an account-only feature goes to the Register page.
   useEffect(() => {
-    if (!isPublic && !isLogin && route !== 'register') window.location.hash = '/register'
-  }, [isPublic, isLogin, route])
+    if (!isPublic && !isLogin && route !== 'register') replace('register')
+  }, [isPublic, isLogin, route, replace])
 
   const publicPages: Partial<Record<Route, JSX.Element>> = {
     home: <Home onNavigate={go} />,

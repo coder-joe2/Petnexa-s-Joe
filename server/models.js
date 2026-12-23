@@ -16,18 +16,21 @@ const json = {
 }
 const opts = { timestamps: true, toJSON: json }
 
-export const User = model('User', new Schema({
+const userSchema = new Schema({
   name: String,
+  // unique creates the lookup index used by login/signup.
   email: { type: String, unique: true, lowercase: true, trim: true },
   phone: String,
   city: String,
   avatar: String,
   passwordHash: String,
   savedAlerts: { type: [String], default: [] },
-}, opts))
+}, opts)
 
-export const Pet = model('Pet', new Schema({
-  ownerId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+export const User = model('User', userSchema)
+
+const petSchema = new Schema({
+  ownerId: { type: Schema.Types.ObjectId, ref: 'User' },
   name: String,
   type: String,
   breed: { type: String, default: '' },
@@ -36,32 +39,45 @@ export const Pet = model('Pet', new Schema({
   emergency: Schema.Types.Mixed,
   isLost: { type: Boolean, default: false },
   publicId: { type: String, unique: true, default: () => crypto.randomBytes(6).toString('hex') },
-}, opts))
+}, opts)
+// Covers the pet-list query and its createdAt sort without an in-memory sort.
+petSchema.index({ ownerId: 1, createdAt: 1 })
 
-export const Vaccine = model('Vaccine', new Schema({
-  ownerId: { type: Schema.Types.ObjectId, index: true },
-  petId: { type: String, index: true },
+export const Pet = model('Pet', petSchema)
+
+const vaccineSchema = new Schema({
+  ownerId: { type: Schema.Types.ObjectId, ref: 'User' },
+  petId: { type: String },
   name: String,
   dueDate: String,
   givenDate: String,
-}, opts))
+}, opts)
+// Covers list-by-owner, list-by-owner+pet and cascade delete by pet.
+vaccineSchema.index({ ownerId: 1, petId: 1 })
+
+export const Vaccine = model('Vaccine', vaccineSchema)
 
 const commentSchema = new Schema({ author: String, text: String }, { toJSON: json })
 
-export const Post = model('Post', new Schema({
+const postSchema = new Schema({
   authorId: String,
   author: String,
   text: String,
   tag: String,
   likedBy: { type: [String], default: [] },
   comments: { type: [commentSchema], default: [] },
-}, opts))
+}, opts)
+postSchema.index({ authorId: 1 })
 
-export const Alert = model('Alert', new Schema({
+export const Post = model('Post', postSchema)
+
+const alertSchema = new Schema({
   petType: String,
   breed: String,
   count: Number,
   city: String,
   date: String,
   author: String,
-}, opts))
+}, opts)
+
+export const Alert = model('Alert', alertSchema)

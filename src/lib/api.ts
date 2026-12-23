@@ -4,6 +4,16 @@ import { TEST_TOKEN, localApiRequest } from './testingMode'
 
 const BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:4000/api').replace(/\/+$/, '')
 const TOKEN_KEY = 'petnexa:token'
+const REQUEST_TIMEOUT_MS = 8000
+
+export class ApiError extends Error {
+  status: number
+  constructor(message: string, status = 0) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
 
 export const getToken = () => {
   try { return localStorage.getItem(TOKEN_KEY) } catch { return null }
@@ -23,23 +33,43 @@ const authHeaders = (): Record<string, string> => {
 
 async function readJson<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? 'Something went wrong. Please try again.')
+  if (!res.ok) {
+    const serverMessage = (data as { error?: string }).error
+    const waking = res.status === 502 || res.status === 503 || res.status === 504
+    const message = serverMessage ?? (waking
+      ? 'The server is waking up. Please try again in a moment.'
+      : 'Something went wrong. Please try again.')
+    throw new ApiError(message, res.status)
+  }
   return data as T
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController()
+  let timedOut = false
+  const timer = globalThis.setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, REQUEST_TIMEOUT_MS)
+  try {
+    return await fetch(url, { ...init, signal: controller.signal })
+  } catch (err) {
+    if (timedOut) throw new ApiError('The server is taking too long to respond. Please try again in a moment.')
+    if (err instanceof DOMException && err.name === 'AbortError') throw err
+    throw new ApiError('Cannot reach the server. Check your internet and try again.')
+  } finally {
+    globalThis.clearTimeout(timer)
+  }
 }
 
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   // Testing mode keeps everything on this device instead of calling MongoDB.
   if (getToken() === TEST_TOKEN) return localApiRequest<T>(path, method, body)
-  let res: Response
-  try {
-    res = await fetch(BASE + path, {
-      method,
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-  } catch {
-    throw new Error('Cannot reach the server. Check your internet and try again.')
-  }
+  const res = await fetchWithTimeout(BASE + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
   return readJson<T>(res)
 }
 
@@ -58,7 +88,7 @@ export async function apiForm<T>(path: string, form: FormData, signal?: AbortSig
     })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
-    throw new Error('Cannot reach the server. Check your internet and try again.')
+    throw new ApiError('Cannot reach the server. Check your internet and try again.')
   }
   return readJson<T>(res)
 }

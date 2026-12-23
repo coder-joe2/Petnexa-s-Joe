@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { Alert, Pet, Post, User, Vaccine } from './models.js'
 
 /**
  * Builds the connection string from MONGO_USERNAME + MONGO_PASSWORD + MONGO_HOST.
@@ -17,5 +18,7 @@ export function mongoUri() {
 
 export async function connectDb() {
   await mongoose.connect(mongoUri(), { serverSelectionTimeoutMS: 15000 })
+  // Make sure user/owner lookups and the pet/vaccine list queries have their indexes.
+  await Promise.all([User.init(), Pet.init(), Vaccine.init(), Post.init(), Alert.init()])
   console.log('MongoDB connected')
 }
