@@ -1,0 +1,9 @@
+node_modules
+dist
+dist-server
+.env
+.env.*
+!.env.example
+server/.env
+server/.env.*
+!server/.env.example

@@ -1,0 +1,59 @@
+import { useState, type FormEvent } from 'react'
+import Field from './Field'
+import { PET_TYPES } from '../data'
+import type { Pet } from '../types'
+import { todayISO } from '../lib/utils'
+
+type PetInput = Omit<Pet, 'id' | 'emergency'>
+
+interface Props { initial?: Pet; onSave: (data: PetInput) => void; onCancel: () => void }
+
+export default function PetForm({ initial, onSave, onCancel }: Props) {
+  const [form, setForm] = useState<PetInput>({
+    name: initial?.name ?? '',
+    type: initial?.type ?? 'Dog',
+    breed: initial?.breed ?? '',
+    gender: initial?.gender ?? 'Male',
+    birthDate: initial?.birthDate ?? '',
+  })
+  const [error, setError] = useState('')
+
+  const set = <K extends keyof PetInput>(key: K, value: PetInput[K]) => setForm((f) => ({ ...f, [key]: value }))
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!form.name.trim()) return setError('Enter your pet\u2019s name.')
+    onSave({ ...form, name: form.name.trim(), breed: form.breed.trim() })
+  }
+
+  return (
+    <form onSubmit={submit} className="grid gap-4" noValidate>
+      <Field label="Pet name" error={error}>
+        <input className="input" value={form.name} onChange={(e) => { set('name', e.target.value); setError('') }} placeholder="e.g. Bruno" autoFocus />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Type">
+          <select className="input" value={form.type} onChange={(e) => set('type', e.target.value as Pet['type'])}>
+            {PET_TYPES.map((t) => <option key={t}>{t}</option>)}
+          </select>
+        </Field>
+        <Field label="Gender">
+          <select className="input" value={form.gender} onChange={(e) => set('gender', e.target.value as Pet['gender'])}>
+            <option>Male</option>
+            <option>Female</option>
+          </select>
+        </Field>
+      </div>
+      <Field label="Breed" hint="Optional">
+        <input className="input" value={form.breed} onChange={(e) => set('breed', e.target.value)} placeholder="e.g. Labrador" />
+      </Field>
+      <Field label="Date of birth" hint="Optional. Used to show your pet's age.">
+        <input type="date" className="input" max={todayISO()} value={form.birthDate} onChange={(e) => set('birthDate', e.target.value)} />
+      </Field>
+      <div className="mt-2 flex justify-end gap-3">
+        <button type="button" onClick={onCancel} className="btn-ghost">Cancel</button>
+        <button type="submit" className="btn-primary">{initial ? 'Save changes' : 'Add pet'}</button>
+      </div>
+    </form>
+  )
+}

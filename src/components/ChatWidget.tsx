@@ -1,0 +1,237 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { AlertTriangle, Loader2, PawPrint, Send, X } from 'lucide-react'
+import { api, errorText } from '../lib/api'
+
+interface ChatMessage {
+  id: number
+  role: 'user' | 'assistant'
+  text: string
+}
+
+const MAX_MESSAGE_CHARS = 1500
+const MAX_SENT_HISTORY = 20
+const STARTERS = [
+  'What can PetNexa do?',
+  'How does the vaccination tracker work?',
+  'How does the emergency QR tag work?',
+]
+
+export default function ChatWidget() {
+  const [open, setOpen] = useState(false)
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [input, setInput] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const nextId = useRef(1)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    const focus = window.setTimeout(() => inputRef.current?.focus(), 80)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.clearTimeout(focus)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const list = listRef.current
+    if (list) list.scrollTop = list.scrollHeight
+  }, [open, messages, loading, error])
+
+  const request = async (history: ChatMessage[]) => {
+    setLoading(true)
+    setError('')
+    try {
+      const data = await api<{ reply: string }>('/ai/chat', 'POST', {
+        messages: history.slice(-MAX_SENT_HISTORY).map((m) => ({ role: m.role, text: m.text })),
+      })
+      setMessages((previous) => [
+        ...previous,
+        { id: nextId.current++, role: 'assistant', text: data.reply },
+      ])
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const send = (raw?: string) => {
+    if (loading) return
+    const text = (raw ?? input).trim()
+    if (!text) return
+    if (text.length > MAX_MESSAGE_CHARS) {
+      setError(`Please keep your message under ${MAX_MESSAGE_CHARS.toLocaleString()} characters.`)
+      return
+    }
+    const message: ChatMessage = { id: nextId.current++, role: 'user', text }
+    const history = [...messages, message]
+    setMessages(history)
+    setInput('')
+    setError('')
+    inputRef.current?.focus()
+    void request(history)
+  }
+
+  const retry = () => {
+    if (loading || messages.length === 0) return
+    if (messages[messages.length - 1].role !== 'user') return
+    void request(messages)
+  }
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    send()
+  }
+
+  const canRetry = !loading && messages.length > 0 && messages[messages.length - 1].role === 'user'
+
+  return (
+    <>
+      {open && (
+        <section
+          id="petnexa-chat-panel"
+          role="dialog"
+          aria-label="PetNexa Assistant help chat"
+          className="fixed inset-x-3 bottom-[5.5rem] z-40 flex h-[min(560px,calc(100vh-8rem))] animate-sheet flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-2xl sm:inset-x-auto sm:bottom-24 sm:right-5 sm:w-[380px]"
+        >
+          <header className="flex items-center gap-3 border-b border-ink-100 bg-white px-4 py-3.5">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-500 text-white shadow-md shadow-brand-500/25">
+              <PawPrint className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-display text-base font-extrabold leading-tight">PetNexa Assistant</p>
+              <p className="truncate text-[11px] text-ink-500">Answers PetNexa questions only</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="rounded-xl p-2 text-ink-500 transition hover:bg-ink-50 hover:text-ink-900"
+              aria-label="Close chat"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </header>
+
+          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto bg-ink-50/60 px-4 py-4" aria-live="polite">
+            <div className="flex items-start gap-2.5">
+              <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-500 text-white">
+                <PawPrint className="h-4 w-4" />
+              </span>
+              <p className="max-w-[85%] rounded-2xl rounded-tl-md border border-ink-100 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-ink-800 shadow-sm">
+                Hi! I&rsquo;m the PetNexa Assistant. Ask me anything about PetNexa&rsquo;s features, like the vaccination tracker, emergency QR tag, pet store, community, or AI analyzer.
+              </p>
+            </div>
+
+            {messages.length === 0 && (
+              <div className="flex flex-wrap gap-2 pl-9">
+                {STARTERS.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => send(q)}
+                    disabled={loading}
+                    className="rounded-full border border-ink-200 bg-white px-3 py-1.5 text-left text-xs font-semibold text-ink-700 transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700 disabled:opacity-50"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {messages.map((m) => (
+              m.role === 'user' ? (
+                <div key={m.id} className="flex justify-end">
+                  <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand-500 px-3.5 py-2.5 text-sm leading-relaxed text-white shadow-sm shadow-brand-500/20">
+                    {m.text}
+                  </p>
+                </div>
+              ) : (
+                <div key={m.id} className="flex items-start gap-2.5">
+                  <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-500 text-white">
+                    <PawPrint className="h-4 w-4" />
+                  </span>
+                  <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-tl-md border border-ink-100 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-ink-800 shadow-sm">
+                    {m.text}
+                  </p>
+                </div>
+              )
+            ))}
+
+            {loading && (
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-500 text-white">
+                  <PawPrint className="h-4 w-4" />
+                </span>
+                <div className="flex items-center gap-2 rounded-2xl rounded-tl-md border border-ink-100 bg-white px-3.5 py-2.5 text-sm text-ink-500 shadow-sm">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-500" /> Thinking…
+                </div>
+              </div>
+            )}
+          </div>
+
+          {error && (
+            <div className="flex items-start gap-2 border-t border-red-100 bg-red-50 px-4 py-2.5 text-xs text-red-700" role="alert">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <p className="flex-1 leading-relaxed">{error}</p>
+              {canRetry && (
+                <button
+                  type="button"
+                  onClick={retry}
+                  disabled={loading}
+                  className="shrink-0 font-bold underline underline-offset-2 disabled:opacity-50"
+                >
+                  Try again
+                </button>
+              )}
+            </div>
+          )}
+
+          <form onSubmit={onSubmit} className="flex items-center gap-2 border-t border-ink-100 bg-white px-3 py-3">
+            <input
+              ref={inputRef}
+              className="input min-w-0 flex-1 rounded-xl"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask about PetNexa…"
+              aria-label="Message PetNexa Assistant"
+              maxLength={MAX_MESSAGE_CHARS}
+              autoComplete="off"
+            />
+            <button
+              type="submit"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-500 text-white shadow-md shadow-brand-500/25 transition hover:bg-brand-600 active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+              disabled={loading || !input.trim()}
+              aria-label="Send message"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          </form>
+          <p className="border-t border-ink-100 bg-ink-50/60 px-4 py-2 text-center text-[10px] leading-relaxed text-ink-500">
+            Only PetNexa questions are answered. This chat cannot change your account or data.
+          </p>
+        </section>
+      )}
+
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label={open ? 'Close PetNexa Assistant chat' : 'Open PetNexa Assistant chat'}
+        aria-expanded={open}
+        aria-controls="petnexa-chat-panel"
+        aria-haspopup="dialog"
+        title={open ? 'Close chat' : 'Ask PetNexa'}
+        className="group fixed bottom-5 right-5 z-40 grid h-14 w-14 place-items-center rounded-2xl bg-brand-500 text-white shadow-xl shadow-brand-500/35 transition duration-200 hover:-translate-y-0.5 hover:bg-brand-600 active:scale-95"
+      >
+        {open ? <X className="h-6 w-6" /> : <PawPrint className="h-6 w-6" />}
+      </button>
+    </>
+  )
+}
