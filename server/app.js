@@ -3,6 +3,7 @@ import express from 'express'
 import cors from 'cors'
 import multer from 'multer'
 import rateLimit from 'express-rate-limit'
+import { GoogleGenAI } from '@google/genai'
 import auth from './routes/auth.js'
 import pets from './routes/pets.js'
 import vaccines from './routes/vaccines.js'
@@ -18,7 +19,8 @@ export function createApp() {
 
   // Set FRONTEND_ORIGIN (comma separated) to lock the API to your website. Empty means any site can call it.
   const origins = (process.env.FRONTEND_ORIGIN ?? '').split(',').map((s) => s.trim()).filter(Boolean)
-  app.use(cors({ origin: origins.length ? origins : true }))
+  const corsOrigin = origins.length ? Array.from(new Set([...origins, 'https://coder-joe2.github.io'])) : true
+  app.use(cors({ origin: corsOrigin }))
   // Profile photos are sent as small base64 images; AI analysis uses multipart form data.
   app.use(express.json({ limit: '2mb' }))
 
@@ -30,6 +32,54 @@ export function createApp() {
   app.use('/api/alerts', alerts)
   app.use('/api/public', pub)
   app.use('/api/ai', ai)
+
+  const petCareChatLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many requests. Please wait a minute and try again.' },
+  })
+
+  app.post('/api/chat', petCareChatLimiter, async (req, res, next) => {
+    try {
+      const rawMessage = req.body?.message
+      if (typeof rawMessage !== 'string') {
+        return res.status(400).json({ error: 'Message must be a non-empty string.' })
+      }
+      const message = rawMessage.trim()
+      if (!message) {
+        return res.status(400).json({ error: 'Message cannot be empty.' })
+      }
+      if (message.length > 500) {
+        return res.status(400).json({ error: 'Message must be 500 characters or fewer.' })
+      }
+
+      const apiKey = (process.env.GEMINI_API_KEY ?? '').trim()
+      if (!apiKey) {
+        return res.status(503).json({ error: 'Chat service is not configured.' })
+      }
+
+      const genAI = new GoogleGenAI({ apiKey })
+      const response = await genAI.models.generateContent({
+        model: 'gemini-3.8-flash',
+        contents: message,
+        config: {
+          systemInstruction:
+            'You are a helpful pet care assistant. Keep replies short and practical. Always advise seeing a veterinarian for any health problems or medical symptoms.',
+        },
+      })
+
+      const reply = response.text?.trim()
+      if (!reply) {
+        return res.status(502).json({ error: 'Could not generate a reply. Please try again.' })
+      }
+
+      return res.json({ reply })
+    } catch (err) {
+      return next(err)
+    }
+  })
 
   app.use((err, _req, res, next) => {
     if (res.headersSent) return next(err)
