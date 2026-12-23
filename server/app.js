@@ -13,6 +13,8 @@ import ai from './routes/ai.js'
 
 export function createApp() {
   const app = express()
+  // Render/reverse proxies forward client IPs via X-Forwarded-For; trust the first hop for rate limiting.
+  app.set('trust proxy', 1)
 
   // Set FRONTEND_ORIGIN (comma separated) to lock the API to your website. Empty means any site can call it.
   const origins = (process.env.FRONTEND_ORIGIN ?? '').split(',').map((s) => s.trim()).filter(Boolean)
