@@ -67,7 +67,7 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
-        <aside className="card flex animate-fade-up flex-col items-center p-6 text-center lg:sticky lg:top-24 lg:self-start">
+        <aside className="card order-2 lg:order-none flex animate-fade-up flex-col items-center p-6 text-center lg:sticky lg:top-24 lg:self-start">
           <div className="relative h-32 w-32">
             <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
               <circle cx="50" cy="50" r="42" fill="none" strokeWidth="9" className="stroke-ink-100" />
@@ -91,11 +91,11 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
           </div>
         </aside>
 
-        <section className="grid min-w-0 items-start gap-6 xl:grid-cols-[1fr_340px]">
-          <div className="mx-auto w-full max-w-sm xl:sticky xl:top-24 xl:order-2">
+        <section className="contents min-w-0 items-start gap-6 lg:grid xl:grid-cols-[1fr_340px]">
+          <div className="order-1 mx-auto w-full max-w-sm xl:sticky xl:top-24 xl:order-2">
             <VaccineCalendar key={pet.id} vaccines={records} petName={pet.name} />
           </div>
-          <div className="grid min-w-0 gap-6">
+          <div className="order-3 grid min-w-0 gap-6 xl:order-1">
           <VaccineSuggestions
             key={pet.id}
             pet={pet}
