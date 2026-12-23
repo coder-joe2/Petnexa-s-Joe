@@ -22,8 +22,8 @@ function StuckSyringe({ liquid, delay }: { liquid: string; delay: number }) {
   return (
     <span
       aria-hidden
-      className="pointer-events-none absolute z-10 h-[9px] w-[34px]"
-      style={{ left: 'calc(50% - 9px)', top: '25px', transform: 'translate(-100%, -50%) rotate(45deg)', transformOrigin: '100% 50%' }}
+      className="pointer-events-none absolute z-10 h-[6px] w-[22px]"
+      style={{ left: 'calc(50% - 8px)', top: '10px', transform: 'translate(-100%, -50%) rotate(45deg)', transformOrigin: '100% 50%' }}
     >
       <span className="block animate-poke" style={{ animationDelay: `${delay}ms` }}>
         <svg viewBox="0 0 60 16" className={`block h-full w-full overflow-visible drop-shadow-sm ${liquid}`}>
@@ -84,30 +84,23 @@ export default function VaccineCalendar({ vaccines, petName }: { vaccines: Vacci
   const selectedList = byDate.get(selected) ?? []
 
   return (
-    <div className="card animate-fade-up overflow-hidden rounded-[2rem]">
-      {/* Curved header */}
-      <div className="relative overflow-hidden bg-ink-900 px-6 pt-6 text-white">
-        <span className="absolute -right-10 -top-12 h-40 w-40 rounded-full bg-brand-500/20" aria-hidden />
-        <span className="absolute -left-8 top-10 h-24 w-24 rounded-full bg-white/5" aria-hidden />
-        <div className="relative flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-400"><Syringe className="h-3.5 w-3.5" /> Vaccine calendar</p>
-            <h3 className="truncate font-display text-2xl font-extrabold">{monthLabel}</h3>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button onClick={() => shift(-1)} aria-label="Previous month" className="grid h-9 w-9 place-items-center rounded-full bg-white/10 transition hover:bg-white/20 active:scale-90"><ChevronLeft className="h-4 w-4" /></button>
-            <button onClick={goToday} className="rounded-full bg-white/10 px-3 py-2 text-xs font-semibold transition hover:bg-white/20 active:scale-95">Today</button>
-            <button onClick={() => shift(1)} aria-label="Next month" className="grid h-9 w-9 place-items-center rounded-full bg-white/10 transition hover:bg-white/20 active:scale-90"><ChevronRight className="h-4 w-4" /></button>
+    <div className="card animate-fade-up overflow-hidden rounded-3xl shadow-lg shadow-ink-900/10">
+      {/* Header */}
+      <div className="relative overflow-hidden bg-gradient-to-br from-ink-900 to-ink-700 px-4 py-4 text-white">
+        <span className="absolute -right-8 -top-10 h-28 w-28 rounded-full bg-brand-500/25" aria-hidden />
+        <div className="relative flex items-center justify-between gap-2">
+          <h3 className="truncate font-display text-lg font-extrabold">{monthLabel}</h3>
+          <div className="flex shrink-0 items-center gap-1">
+            <button onClick={() => shift(-1)} aria-label="Previous month" className="grid h-8 w-8 place-items-center rounded-full bg-white/10 transition hover:bg-white/20 active:scale-90"><ChevronLeft className="h-4 w-4" /></button>
+            <button onClick={goToday} className="h-8 rounded-full bg-white/10 px-3 text-xs font-semibold transition hover:bg-white/20 active:scale-95">Today</button>
+            <button onClick={() => shift(1)} aria-label="Next month" className="grid h-8 w-8 place-items-center rounded-full bg-white/10 transition hover:bg-white/20 active:scale-90"><ChevronRight className="h-4 w-4" /></button>
           </div>
         </div>
-        <p className="relative mt-3 pb-10 text-sm text-ink-300">{nextText}</p>
+        <p className="relative mt-2 flex items-center gap-2 text-xs text-ink-200"><Syringe className="h-3.5 w-3.5 shrink-0 text-brand-400" /> {nextText}</p>
       </div>
-      <svg viewBox="0 0 400 44" preserveAspectRatio="none" className="-mt-px block h-9 w-full text-ink-900" aria-hidden>
-        <path d="M0 0H400V8C320 46 80 46 0 8Z" fill="currentColor" />
-      </svg>
 
       {/* Month grid */}
-      <div className="-mt-3 px-3 pb-5 sm:px-6">
+      <div className="px-3 pb-4 pt-3">
         <div className="mb-1 grid grid-cols-7 text-center text-xs font-bold text-ink-300">
           {WEEK.map((d, i) => <span key={i} className="py-1">{d}</span>)}
         </div>
@@ -133,11 +126,11 @@ export default function VaccineCalendar({ vaccines, petName }: { vaccines: Vacci
                 onClick={() => setSelected(date)}
                 aria-label={label}
                 aria-pressed={isSel}
-                className="relative flex h-14 flex-col items-center justify-end pb-1 outline-none"
+                className="relative flex h-10 items-center justify-center outline-none"
               >
                 <span
                   className={[
-                    'relative grid h-9 w-9 place-items-center rounded-full text-sm font-semibold transition active:scale-90',
+                    'relative grid h-8 w-8 place-items-center rounded-full text-sm font-semibold transition active:scale-90',
                     worst ? TONE[worst].circle : allDone ? 'bg-leaf-100 text-leaf-600' : 'text-ink-800 hover:bg-ink-50',
                     isToday ? 'border-2 border-brand-500' : '',
                     isSel ? 'ring-2 ring-ink-900 ring-offset-1' : '',
@@ -154,14 +147,14 @@ export default function VaccineCalendar({ vaccines, petName }: { vaccines: Vacci
         </div>
 
         {/* Legend */}
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-500">
+        <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-ink-500">
           {([['bg-red-400', 'Overdue'], ['bg-amber-400', 'Due soon'], ['bg-sky-400', 'Upcoming'], ['bg-leaf-500', 'Done']] as const).map(([c, t]) => (
             <span key={t} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-full ${c}`} />{t}</span>
           ))}
         </div>
 
         {/* Selected day */}
-        <div className="mt-4 rounded-2xl bg-ink-50 p-4">
+        <div className="mt-3 rounded-2xl bg-ink-50 p-3">
           <p className="text-sm font-bold">{formatDate(selected)}</p>
           {selectedList.length === 0 ? (
             <p className="mt-1 text-sm text-ink-500">No vaccines on this day.</p>
