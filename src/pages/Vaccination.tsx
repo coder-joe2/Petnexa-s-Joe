@@ -6,6 +6,7 @@ import EmptyState from '../components/EmptyState'
 import Modal from '../components/Modal'
 import Field from '../components/Field'
 import VaccineCalendar from '../components/VaccineCalendar'
+import VaccineSuggestions from '../components/VaccineSuggestions'
 import { usePets } from '../context/PetContext'
 import { useToast } from '../context/ToastContext'
 import { useOnline } from '../hooks/useOnline'
@@ -66,7 +67,7 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
-        <aside className="card flex animate-fade-up flex-col items-center p-6 text-center lg:sticky lg:top-24 lg:self-start">
+        <aside className="card order-2 lg:order-none flex animate-fade-up flex-col items-center p-6 text-center lg:sticky lg:top-24 lg:self-start">
           <div className="relative h-32 w-32">
             <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
               <circle cx="50" cy="50" r="42" fill="none" strokeWidth="9" className="stroke-ink-100" />
@@ -90,8 +91,19 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
           </div>
         </aside>
 
-        <section className="grid gap-6">
-          <VaccineCalendar key={pet.id} vaccines={records} petName={pet.name} />
+        <section className="contents min-w-0 items-start gap-6 lg:grid xl:grid-cols-[1fr_340px]">
+          <div className="order-1 mx-auto w-full max-w-sm xl:sticky xl:top-24 xl:order-2">
+            <VaccineCalendar key={pet.id} vaccines={records} petName={pet.name} />
+          </div>
+          <div className="order-3 grid min-w-0 gap-6 xl:order-1">
+          <VaccineSuggestions
+            key={pet.id}
+            pet={pet}
+            records={records}
+            onAdd={async (s) => {
+              if (await addVaccine({ petId: pet.id, name: s.name, dueDate: s.dueDate })) toast(`${s.name} added`)
+            }}
+          />
           {records.length === 0 ? (
             <EmptyState icon={CalendarClock} title={`No vaccines logged for ${pet.name}`} text="Add the shots already given and the ones coming up." action={<button className="btn-primary" onClick={() => open()}>Add first vaccine</button>} />
           ) : (
@@ -124,6 +136,7 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
               })}
             </ul>
           )}
+          </div>
         </section>
       </div>
 

@@ -1,10 +1,19 @@
-name: CI Build and Check
+name: CI Build and Deploy
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
 jobs:
   build-and-check:
@@ -47,3 +56,19 @@ jobs:
         run: node -e "import('./server/db.js').then(m => m.connectDb()).then(() => process.exit(0))"
         env:
           MONGO_URI: mongodb://127.0.0.1:27017/petnexa
+
+      - name: Upload GitHub Pages artifact
+        if: github.event_name == 'push'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: build-and-check
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4

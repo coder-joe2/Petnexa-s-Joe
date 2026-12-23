@@ -32,7 +32,7 @@ function PublicNavbar({ route, onNavigate }: Props) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-ink-100 bg-white/85 backdrop-blur-lg">
-      <div className="container-x flex h-16 items-center justify-between gap-4">
+      <div className="container-x flex h-16 items-center justify-between gap-2 sm:gap-4">
         <button onClick={() => onNavigate('home')} aria-label="Petnexa home">
           <Logo />
         </button>
@@ -52,14 +52,14 @@ function PublicNavbar({ route, onNavigate }: Props) {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
-          <button onClick={() => onNavigate('login')} className="btn-ghost hidden sm:inline-flex">
-            <LogIn className="h-4 w-4" /> Log in
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <button onClick={() => onNavigate('login')} className="btn-ghost whitespace-nowrap px-2.5 py-2 sm:px-5 sm:py-2.5">
+            <LogIn className="hidden h-4 w-4 sm:block" /> Log in
           </button>
-          <button onClick={() => onNavigate('register')} className="btn-primary hidden sm:inline-flex">
+          <button onClick={() => onNavigate('register')} className="btn-primary whitespace-nowrap px-2.5 py-2 sm:px-5 sm:py-2.5">
             Sign up
           </button>
-          <button onClick={() => setMenu((m) => !m)} className="rounded-xl p-2.5 text-ink-800 hover:bg-ink-50 lg:hidden" aria-label="Toggle menu" aria-expanded={menu}>
+          <button onClick={() => setMenu((m) => !m)} className="rounded-xl p-2 text-ink-800 hover:bg-ink-50 sm:p-2.5 lg:hidden" aria-label="Toggle menu" aria-expanded={menu}>
             {menu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
@@ -78,12 +78,6 @@ function PublicNavbar({ route, onNavigate }: Props) {
                 {label}
               </button>
             ))}
-            <button onClick={() => onNavigate('login')} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-ink-800 hover:bg-ink-50">
-              <LogIn className="h-5 w-5" /> Log in
-            </button>
-            <button onClick={() => onNavigate('register')} className="btn-primary mt-2 w-full justify-center py-2.5">
-              Sign up
-            </button>
           </div>
         </nav>
       )}
