@@ -96,6 +96,8 @@ export interface VideoAnalysis {
   /** 0 to 100, how clear and consistent the visible signals are. */
   confidence: number
   summary: string
+  /** Direct answer to the optional user question/instruction (empty when none was asked). */
+  answer?: string
   emotions: EmotionScore[]
   behaviors: string[]
   activities: string[]

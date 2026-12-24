@@ -93,12 +93,12 @@ The QR holds a link like `https://your-site/petNexa/#/pet/a1b2c3d4e5f6`. The lin
 
 Two separate Google AI Studio keys power two separate features. Both are read **only on the Node server** and are never sent to the browser.
 
-- **AI Analyzer** (`/analyzer`): upload an MP4, MOV or WebM pet video (up to 25 MB, ideally 10 to 30 seconds with one pet in frame). The page shows whether a pet was detected, the most likely mood, a confidence score, intensity scores for Happy / Excited / Playful / Relaxed / Scared / Stressed with visible evidence, body-language cues, activities, and practical advice. It is an AI estimate, not a veterinary diagnosis.
+- **AI Analyzer** (`/analyzer`): upload an MP4, MOV or WebM pet video (up to 25 MB, ideally 10 to 30 seconds with one pet in frame), optionally add a question or instruction about the clip, and press Analyze video. The result is written in a fun, witty, social-media-friendly tone while staying accurate about visible behaviour; replies match the input language (English, Tamil script, or Tanglish; empty prompts default to English) and answer the prompt directly. The page shows whether a pet was detected, the most likely mood, a confidence score, the prompt answer, intensity scores for Happy / Excited / Playful / Relaxed / Scared / Stressed with visible evidence, body-language cues, activities, and practical advice. It is an AI estimate, not a veterinary diagnosis.
 - **PetNexa Assistant** (floating paw button, bottom-right on every page after login): opens a text-only chat that answers questions about PetNexa only. It refuses unrelated requests and cannot perform actions in the app; it explains which page or steps the user can take instead.
 
 API endpoints (JWT login required, rate-limited per IP):
 
-- `POST /api/ai/analyze-video` with `multipart/form-data` field `video` → `{ analysis }`. The server uploads the clip to the Gemini Files API, waits for processing, analyzes it, and deletes the uploaded file afterwards.
+- `POST /api/ai/analyze-video` with `multipart/form-data` fields `video` and optional `prompt` (up to 500 characters) → `{ analysis }`. The server uploads the clip to the Gemini Files API, waits for processing, analyzes it, answers the prompt in a matching language (English / Tamil / Tanglish), and deletes the uploaded file afterwards.
 - `POST /api/ai/chat` with `{ "messages": [{ "role": "user" | "assistant", "text": "..." }] }` → `{ "reply": "..." }`.
 
 If a model name changes or is unavailable in your AI Studio project, update `GEMINI_VIDEO_MODEL` / `GEMINI_CHAT_MODEL` in `server/.env` and restart the API.

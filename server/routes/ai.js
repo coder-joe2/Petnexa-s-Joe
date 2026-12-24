@@ -3,7 +3,7 @@ import { Router } from 'express'
 import multer from 'multer'
 import rateLimit from 'express-rate-limit'
 import { requireAuth } from '../middleware.js'
-import { AiError, analyzePetVideo, chatAboutPetNexa } from '../gemini.js'
+import { AiError, MAX_ANALYZE_PROMPT_CHARS, analyzePetVideo, chatAboutPetNexa } from '../gemini.js'
 
 export const MAX_VIDEO_BYTES = 25 * 1024 * 1024
 export const MAX_MESSAGE_CHARS = 1500
@@ -89,11 +89,17 @@ r.post('/analyze-video', analyzeLimiter, upload.single('video'), async (req, res
   }
   if (!file.size) return res.status(400).json({ error: 'That video file is empty. Please choose another video.' })
 
+  const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : ''
+  if (prompt.length > MAX_ANALYZE_PROMPT_CHARS) {
+    return res.status(400).json({ error: `Please keep your question under ${MAX_ANALYZE_PROMPT_CHARS} characters.` })
+  }
+
   try {
     const analysis = await analyzePetVideo({
       buffer: file.buffer,
       fileName: file.originalname,
       mimeType,
+      prompt,
     })
     res.json({ analysis })
   } catch (err) {

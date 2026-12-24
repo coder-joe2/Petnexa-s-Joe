@@ -8,6 +8,7 @@ import type { VideoAnalysis } from '../types'
 
 const MAX_VIDEO_MB = 25
 const MAX_VIDEO_BYTES = MAX_VIDEO_MB * 1024 * 1024
+const MAX_PROMPT_CHARS = 500
 const ACCEPT = 'video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.mov,.m4v,.webm'
 const STAGES = [
   'Uploading your video securely',
@@ -34,6 +35,8 @@ export default function AIAnalyzer() {
   const [running, setRunning] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const [result, setResult] = useState<VideoAnalysis | null>(null)
+  const [prompt, setPrompt] = useState('')
+  const [submittedPrompt, setSubmittedPrompt] = useState('')
   const [error, setError] = useState('')
   const [animate, setAnimate] = useState(false)
 
@@ -68,6 +71,7 @@ export default function AIAnalyzer() {
     setFile(f)
     setUrl(URL.createObjectURL(f))
     setResult(null)
+    setSubmittedPrompt('')
     setError('')
     setAnimate(false)
   }
@@ -83,14 +87,17 @@ export default function AIAnalyzer() {
     window.clearTimeout(animTimer.current)
     const controller = new AbortController()
     abortRef.current = controller
+    const cleanPrompt = prompt.trim()
     setRunning(true)
     setElapsed(0)
     setError('')
     setResult(null)
+    setSubmittedPrompt(cleanPrompt)
     setAnimate(false)
 
     const form = new FormData()
     form.append('video', file)
+    if (cleanPrompt) form.append('prompt', cleanPrompt)
 
     try {
       const data = await apiForm<{ analysis: VideoAnalysis }>('/ai/analyze-video', form, controller.signal)
@@ -118,6 +125,12 @@ export default function AIAnalyzer() {
   const stage = elapsed < 2 ? 0 : elapsed < 10 ? 1 : elapsed < 24 ? 2 : 3
   const progress = Math.min(94, 8 + elapsed * 3.2)
   const primary = result && result.primaryEmotion !== 'unknown' ? emotionMeta(result.primaryEmotion) : undefined
+  const answerBlock = result?.answer ? (
+    <div className="mt-5 rounded-2xl border border-brand-100 bg-brand-50/60 p-4">
+      {submittedPrompt && <p className="text-xs font-semibold text-brand-700">You asked: &ldquo;{submittedPrompt}&rdquo;</p>}
+      <p className={`${submittedPrompt ? 'mt-1.5 ' : ''}text-sm leading-relaxed text-ink-800`}>{result.answer}</p>
+    </div>
+  ) : null
 
   return (
     <div className="container-x py-10">
@@ -154,6 +167,31 @@ export default function AIAnalyzer() {
                   Change
                 </button>
               </div>
+            </div>
+          )}
+
+          <div className="mt-4">
+            <label htmlFor="analyzer-prompt" className="flex items-center justify-between gap-3 text-xs font-semibold text-ink-700">
+              <span>Ask something about this video <span className="font-normal text-ink-500">(optional)</span></span>
+              <span className="shrink-0 text-[11px] font-normal tabular-nums text-ink-300">{prompt.length}/{MAX_PROMPT_CHARS}</span>
+            </label>
+            <input
+              id="analyzer-prompt"
+              type="text"
+              className="input mt-1.5"
+              maxLength={MAX_PROMPT_CHARS}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && file && !running) { e.preventDefault(); analyze() } }}
+              placeholder="e.g. Why is my dog doing this? Or give a funny caption"
+              disabled={running}
+              autoComplete="off"
+            />
+            <p className="mt-1.5 text-xs text-ink-500">Gemini replies in your language: English, Tamil, or Tanglish.</p>
+          </div>
+
+          {file && (
+            <div>
               <button className="btn-primary mt-4 w-full py-3" onClick={analyze} disabled={running}>
                 {running ? <><Loader2 className="h-4 w-4 animate-spin" /> Analyzing…</> : result ? <><RotateCcw className="h-4 w-4" /> Analyze again</> : <><Sparkles className="h-4 w-4" /> Analyze video</>}
               </button>
@@ -225,6 +263,7 @@ export default function AIAnalyzer() {
                   <span className={`chip ${primary?.chip ?? 'bg-ink-100 text-ink-700'}`}>{result.confidence}% confidence</span>
                 </div>
                 <p className="mt-3 text-sm leading-relaxed text-ink-700">{result.summary}</p>
+                {answerBlock}
 
                 <div className="mt-6 space-y-4">
                   {result.emotions.map((e) => {
@@ -294,6 +333,7 @@ export default function AIAnalyzer() {
                 <p className="mt-4 text-sm font-semibold text-ink-500">No pet detected</p>
                 <h2 className="mt-1 text-2xl font-extrabold sm:text-3xl">We couldn&rsquo;t see a pet clearly</h2>
                 <p className="mt-3 text-sm leading-relaxed text-ink-700">{result.summary}</p>
+                {answerBlock}
                 <div className="mt-5 rounded-2xl bg-ink-50 p-4">
                   <p className="text-sm font-bold">For a better reading</p>
                   <p className="mt-1.5 text-sm text-ink-700">{result.advice}</p>
