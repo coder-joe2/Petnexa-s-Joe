@@ -1,10 +1,113 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
-import { User, Pet, Vaccine } from '../models.js'
+import crypto from 'node:crypto'
+import rateLimit from 'express-rate-limit'
+import { User, Pet, Vaccine, PasswordResetOtp } from '../models.js'
 import { requireAuth, signToken } from '../middleware.js'
 import { toClient } from '../serialize.js'
+import { sendEmail } from '../email.js'
 
 const r = Router()
+
+const OTP_TTL_MS = 10 * 60 * 1000
+const OTP_RESEND_COOLDOWN_MS = 60 * 1000
+const OTP_MAX_ATTEMPTS = 5
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const forgotLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many password reset requests. Please wait a few minutes and try again.' },
+})
+
+const verifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many OTP attempts. Please wait a few minutes and try again.' },
+})
+
+const resetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many password reset attempts. Please wait a few minutes and try again.' },
+})
+
+const normalizeEmail = (value) => (typeof value === 'string' ? value.trim().toLowerCase() : '')
+
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[ch]))
+
+// Fire-and-forget welcome email: sending it must never delay signup or the Add Pet panel.
+function sendWelcomeEmail(user) {
+  const firstName = (user.name ?? '').trim().split(/\s+/)[0] || 'there'
+  const text = [
+    `Hi ${firstName},`,
+    '',
+    'Welcome to PetNexa! We are delighted to have you and your furry family with us.',
+    '',
+    'Your account is ready. You can now add and manage your pets, track their vaccinations, create an emergency collar QR, and explore everything PetNexa has to offer.',
+    '',
+    'Have a wonderful time with your pets!',
+    'The PetNexa Team',
+  ].join('\n')
+  const html = `
+    <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #16383f;">
+      <h2 style="color: #ea580c;">Welcome to PetNexa!</h2>
+      <p>Hi ${escapeHtml(firstName)},</p>
+      <p>We are delighted to welcome you to PetNexa.</p>
+      <p>Your account is ready. You can now <strong>add and manage your pets</strong>, track their vaccinations, create an emergency collar QR, and explore everything PetNexa has to offer.</p>
+      <p>Have a wonderful time with your pets!<br />The PetNexa Team</p>
+    </div>
+  `
+  void sendEmail(user.email, 'Welcome to PetNexa!', text, html).catch((err) => {
+    console.error(`[welcome-email] Could not send welcome email to ${user.email}:`, err?.message ?? err)
+  })
+}
+
+const readOtp = (body) => {
+  const raw = body?.otp ?? body?.code
+  if (typeof raw === 'string' || typeof raw === 'number') return String(raw).trim()
+  return ''
+}
+
+// Validates an OTP against the database record (expiry, usage and attempt limits).
+async function checkOtp(email, rawOtp) {
+  if (!EMAIL_RE.test(email)) return { status: 400, error: 'Enter a valid email address.' }
+  if (!/^\d{6}$/.test(rawOtp)) return { status: 400, error: 'Enter the 6-digit OTP sent to your email.' }
+
+  const user = await User.findOne({ email })
+  if (!user) return { status: 400, error: 'Invalid or expired OTP. Please request a new one.' }
+
+  const record = await PasswordResetOtp.findOne({ userId: user._id })
+  if (!record) return { status: 400, error: 'Invalid or expired OTP. Please request a new one.' }
+  if ((record.attempts ?? 0) >= OTP_MAX_ATTEMPTS) {
+    return { status: 429, error: 'Too many incorrect attempts. Please request a new OTP.' }
+  }
+  if (record.used) return { status: 400, error: 'This OTP has already been used. Please request a new one.' }
+  if (!record.expiresAt || record.expiresAt.getTime() <= Date.now()) {
+    return { status: 400, error: 'This OTP has expired. Please request a new one.' }
+  }
+
+  const matches = await bcrypt.compare(rawOtp, record.otpHash)
+  if (!matches) {
+    record.attempts = (record.attempts ?? 0) + 1
+    if (record.attempts >= OTP_MAX_ATTEMPTS) record.used = true
+    await record.save()
+    if (record.attempts >= OTP_MAX_ATTEMPTS) {
+      return { status: 429, error: 'Too many incorrect attempts. Please request a new OTP.' }
+    }
+    return { status: 400, error: 'Incorrect OTP. Please try again.' }
+  }
+
+  return { user, record }
+}
 
 r.post('/signup', async (req, res) => {
   const { name, email, phone, city, password, petName, petType } = req.body ?? {}
@@ -22,7 +125,9 @@ r.post('/signup', async (req, res) => {
   if (petName?.trim()) {
     await Pet.create({ ownerId: user.id, name: petName.trim(), type: petType || 'Dog', breed: '', gender: 'Male', birthDate: '' })
   }
-  res.json({ token: signToken(String(user._id)), user: toClient(user.toObject()) })
+  res.json({ token: signToken(String(user._id), user.tokenVersion ?? 0), user: toClient(user.toObject()) })
+  // Account is finalized and the app is opening Add Pet: send the welcome invitation without blocking.
+  sendWelcomeEmail(user)
 })
 
 r.post('/login', async (req, res) => {
@@ -30,17 +135,135 @@ r.post('/login', async (req, res) => {
   // Lean lookup keeps the login response light; passwordHash is used for the
   // bcrypt comparison and removed by toClient before sending the user back.
   const user = await User.findOne({ email: (email ?? '').trim().toLowerCase() })
-    .select('name email phone city avatar savedAlerts createdAt updatedAt passwordHash')
+    .select('name email phone city avatar savedAlerts createdAt updatedAt passwordHash tokenVersion')
     .lean()
   if (!user) return res.status(404).json({ error: 'No account found with this email. Create one to get started.' })
   if (!(await bcrypt.compare(password ?? '', user.passwordHash))) {
     return res.status(401).json({ error: 'Incorrect password. Try again.' })
   }
-  res.json({ token: signToken(String(user._id)), user: toClient(user) })
+  res.json({ token: signToken(String(user._id), user.tokenVersion ?? 0), user: toClient(user) })
+})
+
+r.post('/forgot-password', forgotLimiter, async (req, res) => {
+  const email = normalizeEmail(req.body?.email)
+  if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' })
+
+  try {
+    const user = await User.findOne({ email }).select('_id name email').lean()
+    if (!user) {
+      return res.status(404).json({ error: 'No account found with this email. Create one to get started.' })
+    }
+
+    const existing = await PasswordResetOtp.findOne({ userId: user._id }).lean()
+    if (existing?.sentAt) {
+      const elapsed = Date.now() - new Date(existing.sentAt).getTime()
+      if (elapsed < OTP_RESEND_COOLDOWN_MS) {
+        const retryAfter = Math.max(1, Math.ceil((OTP_RESEND_COOLDOWN_MS - elapsed) / 1000))
+        res.set('Retry-After', String(retryAfter))
+        return res.status(429).json({
+          error: `Please wait ${retryAfter} second${retryAfter === 1 ? '' : 's'} before requesting another OTP.`,
+          retryAfter,
+        })
+      }
+    }
+
+    const otp = crypto.randomInt(0, 1000000).toString().padStart(6, '0')
+    const otpHash = await bcrypt.hash(otp, 10)
+    const expiresAt = new Date(Date.now() + OTP_TTL_MS)
+    const record = await PasswordResetOtp.findOneAndUpdate(
+      { userId: user._id },
+      { $set: { otpHash, expiresAt, used: false, attempts: 0, sentAt: new Date() }, $unset: { usedAt: 1 } },
+      { new: true, upsert: true, setDefaultsOnInsert: true },
+    )
+
+    const firstName = ((user.name ?? '').trim().split(/\s+/)[0]) || 'there'
+    const text = [
+      `Hi ${firstName},`,
+      '',
+      `Your PetNexa password reset OTP is: ${otp}`,
+      '',
+      'This code expires in 10 minutes. If you did not request a password reset, you can safely ignore this email.',
+      '',
+      'The PetNexa Team',
+    ].join('\n')
+    const html = `
+      <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #16383f;">
+        <h2 style="color: #ea580c;">Your PetNexa password reset code</h2>
+        <p>Hi ${escapeHtml(firstName)},</p>
+        <p style="font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #16383f;">${otp}</p>
+        <p>This code expires in <strong>10 minutes</strong>. If you did not request a password reset, you can safely ignore this email.</p>
+        <p>The PetNexa Team</p>
+      </div>
+    `
+
+    try {
+      await sendEmail(user.email, 'Your PetNexa password reset code', text, html)
+    } catch {
+      // Remove the stored OTP so the user can retry immediately after a mail failure.
+      await PasswordResetOtp.deleteOne({ _id: record._id }).catch(() => {})
+      return res.status(502).json({ error: 'Could not send the verification email. Please try again shortly.' })
+    }
+
+    return res.json({
+      ok: true,
+      message: 'We sent a 6-digit OTP to your email.',
+      expiresIn: OTP_TTL_MS / 1000,
+      resendAfter: OTP_RESEND_COOLDOWN_MS / 1000,
+    })
+  } catch (err) {
+    console.error('[forgot-password]', err)
+    return res.status(500).json({ error: 'Could not start password reset. Please try again.' })
+  }
+})
+
+r.post('/verify-otp', verifyLimiter, async (req, res) => {
+  const email = normalizeEmail(req.body?.email)
+  const otp = readOtp(req.body)
+  try {
+    const result = await checkOtp(email, otp)
+    if (result.error) return res.status(result.status).json({ error: result.error })
+    return res.json({ ok: true, message: 'OTP verified.' })
+  } catch (err) {
+    console.error('[verify-otp]', err)
+    return res.status(500).json({ error: 'Could not verify the OTP. Please try again.' })
+  }
+})
+
+r.post('/reset-password', resetLimiter, async (req, res) => {
+  const email = normalizeEmail(req.body?.email)
+  const otp = readOtp(req.body)
+  const next = req.body?.newPassword ?? req.body?.password ?? req.body?.next
+  if (typeof next !== 'string' || next.length < 6) {
+    return res.status(400).json({ error: 'New password must be at least 6 characters.' })
+  }
+  if (next.length > 200) return res.status(400).json({ error: 'New password is too long.' })
+
+  try {
+    const result = await checkOtp(email, otp)
+    if (result.error) return res.status(result.status).json({ error: result.error })
+    const { user, record } = result
+
+    user.passwordHash = await bcrypt.hash(next, 10)
+    // Invalidate old sessions; the response below issues a fresh token for this login.
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1
+    await user.save()
+
+    record.used = true
+    record.usedAt = new Date()
+    await record.save()
+
+    return res.json({
+      token: signToken(String(user._id), user.tokenVersion),
+      user: toClient(user.toObject()),
+    })
+  } catch (err) {
+    console.error('[reset-password]', err)
+    return res.status(500).json({ error: 'Could not reset your password. Please try again.' })
+  }
 })
 
 r.get('/me', requireAuth, async (req, res) => {
-  const user = await User.findById(req.userId).select('-passwordHash -__v').lean()
+  const user = await User.findById(req.userId).select('-passwordHash -__v -tokenVersion').lean()
   if (!user) return res.status(401).json({ error: 'Please log in again.' })
   res.json(toClient(user))
 })
@@ -51,7 +274,7 @@ r.patch('/profile', requireAuth, async (req, res) => {
     if (req.body?.[k] !== undefined) patch[k] = req.body[k]
   }
   const user = await User.findByIdAndUpdate(req.userId, patch, { new: true })
-    .select('-passwordHash -__v')
+    .select('-passwordHash -__v -tokenVersion')
     .lean()
   if (!user) return res.status(401).json({ error: 'Please log in again.' })
   res.json(toClient(user))
@@ -60,20 +283,23 @@ r.patch('/profile', requireAuth, async (req, res) => {
 r.post('/change-password', requireAuth, async (req, res) => {
   const { current, next } = req.body ?? {}
   if (!next || next.length < 6) return res.status(400).json({ error: 'New password must be at least 6 characters.' })
+  if (next.length > 200) return res.status(400).json({ error: 'New password is too long.' })
   const user = await User.findById(req.userId)
   if (!user) return res.status(401).json({ error: 'Please log in again.' })
   if (!(await bcrypt.compare(current ?? '', user.passwordHash))) {
     return res.status(401).json({ error: 'Your current password is incorrect.' })
   }
   user.passwordHash = await bcrypt.hash(next, 10)
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1
   await user.save()
-  res.json({ ok: true })
+  res.json({ ok: true, token: signToken(String(user._id), user.tokenVersion) })
 })
 
 r.delete('/account', requireAuth, async (req, res) => {
   await Promise.all([
     Pet.deleteMany({ ownerId: req.userId }),
     Vaccine.deleteMany({ ownerId: req.userId }),
+    PasswordResetOtp.deleteMany({ userId: req.userId }),
     User.findByIdAndDelete(req.userId),
   ])
   res.json({ ok: true })

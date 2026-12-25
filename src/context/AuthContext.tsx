@@ -28,6 +28,12 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<string | null>
   /** Logs in instantly to a browser-only testing account; its data never leaves this device. */
   loginTestMode: () => Promise<string | null>
+  /** Sends a 6-digit password reset OTP to an existing account. */
+  requestPasswordReset: (email: string) => Promise<string | null>
+  /** Checks the OTP with the server before showing the change-password step. */
+  verifyResetOtp: (email: string, otp: string) => Promise<string | null>
+  /** Updates the password, logs the user in and opens Add Pet. */
+  resetPassword: (email: string, otp: string, password: string) => Promise<string | null>
   /** True while a testing-mode account is logged in. */
   isTesting: boolean
   changePassword: (current: string, next: string) => Promise<string | null>
@@ -149,6 +155,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const requestPasswordReset = useCallback(async (email: string) => {
+    try {
+      await api('/auth/forgot-password', 'POST', { email })
+      return null
+    } catch (e) {
+      return errorText(e)
+    }
+  }, [])
+
+  const verifyResetOtp = useCallback(async (email: string, otp: string) => {
+    try {
+      await api('/auth/verify-otp', 'POST', { email, otp })
+      return null
+    } catch (e) {
+      return errorText(e)
+    }
+  }, [])
+
+  const resetPassword = useCallback(async (email: string, otp: string, password: string) => {
+    try {
+      startSession(await api<AuthResponse>('/auth/reset-password', 'POST', { email, otp, password }), 'addpet')
+      return null
+    } catch (e) {
+      return errorText(e)
+    }
+  }, [])
+
   const updateProfile = useCallback(
     (patch: EditableProfile) => {
       if (!user) return
@@ -174,7 +207,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const changePassword = useCallback(async (current: string, next: string) => {
     try {
-      await api('/auth/change-password', 'POST', { current, next })
+      const res = await api<{ ok: boolean; token?: string }>('/auth/change-password', 'POST', { current, next })
+      if (res?.token) {
+        // The server rotates tokenVersion; keep this session logged in with the new token.
+        setToken(res.token)
+        resetSessionSync()
+      }
       return null
     } catch (e) {
       return errorText(e)
@@ -204,8 +242,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const isTesting = user !== null && getToken() === TEST_TOKEN
   const value = useMemo(
-    () => ({ user, loading, signup, login, loginTestMode, isTesting, changePassword, updateProfile, logout, deleteAccount }),
-    [user, loading, signup, login, loginTestMode, isTesting, changePassword, updateProfile, logout, deleteAccount],
+    () => ({
+      user, loading, signup, login, loginTestMode, requestPasswordReset, verifyResetOtp, resetPassword,
+      isTesting, changePassword, updateProfile, logout, deleteAccount,
+    }),
+    [
+      user, loading, signup, login, loginTestMode, requestPasswordReset, verifyResetOtp, resetPassword,
+      isTesting, changePassword, updateProfile, logout, deleteAccount,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

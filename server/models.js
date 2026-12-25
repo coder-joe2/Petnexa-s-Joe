@@ -10,6 +10,7 @@ const json = {
   transform: (_doc, ret) => {
     delete ret._id
     delete ret.passwordHash
+    delete ret.tokenVersion
     if (ret.createdAt && !ret.time) ret.time = ret.createdAt
     return ret
   },
@@ -25,9 +26,25 @@ const userSchema = new Schema({
   avatar: String,
   passwordHash: String,
   savedAlerts: { type: [String], default: [] },
+  // Bumped on password changes/resets so tokens issued before the change stop working.
+  tokenVersion: { type: Number, default: 0 },
 }, opts)
 
 export const User = model('User', userSchema)
+
+const passwordResetOtpSchema = new Schema({
+  userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
+  otpHash: { type: String, required: true },
+  expiresAt: { type: Date, required: true },
+  used: { type: Boolean, default: false },
+  attempts: { type: Number, default: 0 },
+  sentAt: { type: Date, default: Date.now },
+  usedAt: Date,
+}, opts)
+// Automatically remove expired OTP records; route handlers also check expiresAt explicitly.
+passwordResetOtpSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+
+export const PasswordResetOtp = model('PasswordResetOtp', passwordResetOtpSchema)
 
 const petSchema = new Schema({
   ownerId: { type: Schema.Types.ObjectId, ref: 'User' },

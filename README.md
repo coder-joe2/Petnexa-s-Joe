@@ -30,7 +30,11 @@ Copy `server/.env.example` to `server/.env` (never commit it). The database and 
 | `GEMINI_API_KEY_CHAT` | PetNexa-only help chat |
 | `GEMINI_VIDEO_MODEL`, `GEMINI_CHAT_MODEL` | Optional model overrides (default `gemini-3.5-flash-lite`) |
 | `FRONTEND_ORIGIN` | Optional comma-separated allowed site origins |
+| `EMAIL_USER` | Gmail address used to send email via `smtp.gmail.com:465` |
+| `EMAIL_PASS` | Google App Password for `EMAIL_USER` (not the normal account password) |
 | `PORT` | API port (default `4000`) |
+
+Test Gmail SMTP from the server folder with `npm run test:email` (sends a test message to `p99705270@gmail.com`).
 
 ### 3. Install and start
 
@@ -74,7 +78,10 @@ The shopping cart still lives only in the browser.
 ## API overview
 
 - `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`
+- `POST /api/auth/forgot-password`, `POST /api/auth/verify-otp`, `POST /api/auth/reset-password` (Gmail OTP reset with 10-minute expiry, rate limits, hashed single-use OTPs and auto-login)
 - `PATCH /api/auth/profile`, `POST /api/auth/change-password`, `DELETE /api/auth/account`
+
+New accounts receive a "Welcome to PetNexa!" email after signup; a failed email never blocks the Add Pet page. Password changes and resets rotate the user's token version so old login tokens are rejected.
 - `GET/POST /api/pets`, `PATCH/DELETE /api/pets/:id`
 - `GET/POST /api/vaccines`, `PATCH/DELETE /api/vaccines/:id`
 - `GET/POST /api/posts`, `POST /api/posts/:id/like`, `POST /api/posts/:id/comments`
@@ -105,9 +112,9 @@ If a model name changes or is unavailable in your AI Studio project, update `GEM
 
 ## Go live
 
-- **API (Render or similar):** deploy the `server/` folder and set `MONGO_USERNAME`, `MONGO_PASSWORD`, `MONGO_HOST` (or `MONGO_URI`), `GEMINI_API_KEY_ANALYZER`, `GEMINI_API_KEY_CHAT`, optional `JWT_SECRET`, and `FRONTEND_ORIGIN=https://your-site`. In Atlas → Network Access allow `0.0.0.0/0` so the host can connect.
+- **API (Render or similar):** deploy the `server/` folder and set `MONGO_USERNAME`, `MONGO_PASSWORD`, `MONGO_HOST` (or `MONGO_URI`), `GEMINI_API_KEY_ANALYZER`, `GEMINI_API_KEY_CHAT`, `EMAIL_USER`, `EMAIL_PASS`, optional `JWT_SECRET`, and `FRONTEND_ORIGIN=https://your-site`. In Atlas → Network Access allow `0.0.0.0/0` so the host can connect.
 - **Website:** set `VITE_API_URL=https://your-api-host/api` in the environment used for `npm run build` (locally this is the root `.env`), run `npm run build`, and publish `dist/` (for example GitHub Pages via the included workflow).
-- **Security:** keep `server/.env` and both Gemini keys private. Secrets shared in chat during setup should be rotated in Google AI Studio and MongoDB Atlas before a public launch.
+- **Security:** keep `server/.env`, both Gemini keys and the Gmail App Password private. Secrets shared in chat during setup should be rotated in Google AI Studio, Google Account App Passwords, and MongoDB Atlas before a public launch.
 
 ## Structure
 
@@ -120,6 +127,8 @@ server/
   seed.js                   starter posts and alerts for an empty database
   middleware.js             JWT sign/verify (requireAuth)
   gemini.js                 Gemini calls, video analysis schema + prompts, chat prompt
+  email.js                  reusable Gmail SMTP sendEmail utility (Nodemailer)
+  scripts/testEmail.js      quick SMTP test script (`npm run test:email`)
   routes/                   auth, pets, vaccines, posts, alerts, public, ai
   loadEnv.js                always reads server/.env
 src/
