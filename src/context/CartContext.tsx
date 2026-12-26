@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
-import { PRODUCTS } from '../data'
+import { useProducts } from '../hooks/useProducts'
 import type { Product } from '../types'
 
 interface CartLine { id: string; qty: number }
@@ -12,6 +12,8 @@ interface CartContextValue {
   open: boolean
   setOpen: (open: boolean) => void
   add: (id: string) => void
+  /** Store products; null while loading. */
+  products: Product[] | null
   setQty: (id: string, qty: number) => void
   clear: () => void
 }
@@ -32,14 +34,16 @@ export function useCartOptional() {
 export function CartProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const [raw, setRaw] = useLocalStorage<CartLine[]>(`petnexa:cart:${userId}`, [])
   const [open, setOpen] = useState(false)
+  const products = useProducts()
 
   const value = useMemo<CartContextValue>(() => {
     const lines = raw.flatMap((l) => {
-      const product = PRODUCTS.find((p) => p.id === l.id)
+      const product = (products ?? []).find((p) => p.id === l.id)
       return product ? [{ product, qty: l.qty }] : []
     })
     return {
       lines,
+      products,
       count: lines.reduce((n, l) => n + l.qty, 0),
       total: lines.reduce((n, l) => n + l.qty * l.product.price, 0),
       open,
@@ -49,7 +53,7 @@ export function CartProvider({ userId, children }: { userId: string; children: R
       setQty: (id, qty) => setRaw((r) => (qty <= 0 ? r.filter((l) => l.id !== id) : r.map((l) => (l.id === id ? { ...l, qty } : l)))),
       clear: () => setRaw([]),
     }
-  }, [raw, open, setRaw])
+  }, [raw, open, setRaw, products])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

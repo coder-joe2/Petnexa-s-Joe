@@ -1,9 +1,15 @@
-import { Post, Alert } from './models.js'
+import { Post, Alert, Product, Flag } from './models.js'
+import { STARTER_PRODUCTS } from './starterProducts.js'
 
 const hoursAgo = (h) => new Date(Date.now() - h * 3600_000)
 
 /** Fills the community with a few starter posts the first time the database is empty. */
 export async function seedIfEmpty() {
+  if (!(await Flag.exists({ _id: 'products-seeded' }))) {
+    if ((await Product.estimatedDocumentCount()) === 0) // Different timestamps keep the original order in the store.
+      await Product.insertMany(STARTER_PRODUCTS.map((p, i) => ({ ...p, createdAt: new Date(Date.now() + i) })))
+    await Flag.create({ _id: 'products-seeded' })
+  }
   if ((await Post.estimatedDocumentCount()) === 0) {
     await Post.insertMany([
       { author: 'Meera R.', tag: 'Health', text: 'Bruno finished his DHPP booster today and was brave the whole time. Treats were involved.', likedBy: ['a', 'b', 'c'], comments: [{ author: 'Karthik', text: 'Great job Bruno!' }], createdAt: hoursAgo(3) },

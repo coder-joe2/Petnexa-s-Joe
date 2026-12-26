@@ -8,6 +8,8 @@ export interface User {
   city: string
   avatar?: string
   savedAlerts?: string[]
+  role?: 'user' | 'admin' | 'owner'
+  mustChangePassword?: boolean
   createdAt: string
 }
 
@@ -113,4 +115,6 @@ export interface Product {
   tone: string
   blurb: string
   rating: number
+  imageUrl?: string
+  affiliateUrl?: string
 }

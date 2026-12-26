@@ -1,5 +1,6 @@
 // All data lives in MongoDB, reached through the Node API in /server.
 // Local dev default is http://localhost:4000/api. For the live site set VITE_API_URL.
+import { TEST_TOKEN, localApiRequest } from './testingMode'
 
 const BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:4000/api').replace(/\/+$/, '')
 const TOKEN_KEY = 'petnexa:token'
@@ -62,6 +63,8 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
 }
 
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  // Testing mode keeps everything on this device instead of calling MongoDB.
+  if (getToken() === TEST_TOKEN) return localApiRequest<T>(path, method, body)
   const res = await fetchWithTimeout(BASE + path, {
     method,
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
@@ -72,6 +75,9 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
 
 /** POST a multipart form (for example an uploaded video). The browser sets the boundary header. */
 export async function apiForm<T>(path: string, form: FormData, signal?: AbortSignal): Promise<T> {
+  if (getToken() === TEST_TOKEN) {
+    throw new Error('AI features need a real account, so they are not available in testing mode.')
+  }
   let res: Response
   try {
     res = await fetch(BASE + path, {
