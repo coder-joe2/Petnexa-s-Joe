@@ -67,12 +67,6 @@ The website uses Firebase Authentication for **Sign in with Google** and **Email
 - The website sends the Firebase ID token to `POST /api/auth/firebase`; the server verifies it with `firebase-admin` (project ID only, no service-account key needed) and creates/links the MongoDB user, then returns the app's 30-day JWT.
 - Existing MongoDB accounts and the custom Gmail OTP reset / Profile Security password flows continue to work. If an in-app OTP reset changes the password, the API bcrypt hash becomes authoritative and any stale Firebase password is rejected on the next sign-in.
 
-## Testing mode
-
-The login page has an **Enter testing mode** button. It logs in without entering any information and opens a demo account with sample pet data, starter community posts and litter alerts. While testing mode is active, every change made on the inside pages (profile, pets, vaccines, emergency tag, posts, likes, comments, alerts and saved reminders) is stored in this browser's `localStorage` under `petnexa:testing-data`, so it survives reloads and never reaches MongoDB. Normal accounts continue to save everything on the server.
-
-Logging out leaves the local testing data in place so you can re-enter it later. Deleting the account from Profile → Security clears that local testing data. AI video analysis and the help chat need a real account because they call the server with a JWT.
-
 ## What is saved in MongoDB
 
 | Collection | Contents |
@@ -145,9 +139,8 @@ server/
   routes/                   auth, pets, vaccines, posts, alerts, public, ai
   loadEnv.js                always reads server/.env
 src/
-  lib/api.ts                fetch helpers (Bearer token, JSON + multipart) and testing-mode switch
+  lib/api.ts                fetch helpers (Bearer token, JSON + multipart)
   lib/firebase.ts           Firebase app config + Auth instance (Google / Email+Password)
-  lib/testingMode.ts        browser-only testing account + localStorage database adapter
   lib/publicPets.ts         public QR pet lookup
   context/                  Auth, Pet (pets + vaccines), Cart, Toast
   components/VaccineCalendar.tsx   curved calendar with syringes on upcoming dates

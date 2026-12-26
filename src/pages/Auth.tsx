@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Eye, EyeOff, FlaskConical, Lock, Mail, MapPin, Phone, ShieldCheck, Syringe, User, Cloud } from 'lucide-react'
+import { Eye, EyeOff, Lock, Mail, MapPin, Phone, ShieldCheck, Syringe, User, Cloud } from 'lucide-react'
 import Logo from '../components/Logo'
 import CollarTag from '../components/CollarTag'
 import Field from '../components/Field'
@@ -16,14 +16,13 @@ type Errors = Record<string, string>
 const empty = { name: '', email: '', phone: '', city: '', password: '', confirm: '', petName: '', petType: 'Dog' as PetType }
 
 export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) {
-  const { login, signup, loginWithGoogle, loginTestMode } = useAuth()
+  const { login, signup, loginWithGoogle } = useAuth()
   const [mode, setMode] = useState<Mode>(initialMode)
   const [form, setForm] = useState(empty)
   const [errors, setErrors] = useState<Errors>({})
   const [formError, setFormError] = useState('')
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [testBusy, setTestBusy] = useState(false)
   const [googleBusy, setGoogleBusy] = useState(false)
   const [forgotOpen, setForgotOpen] = useState(false)
 
@@ -67,17 +66,8 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
     if (err) setFormError(err)
   }
 
-  const enterTestingMode = async () => {
-    if (busy || testBusy || googleBusy) return
-    setFormError('')
-    setTestBusy(true)
-    const err = await loginTestMode()
-    setTestBusy(false)
-    if (err) setFormError(err)
-  }
-
   const continueWithGoogle = async () => {
-    if (busy || testBusy || googleBusy) return
+    if (busy || googleBusy) return
     setFormError('')
     setGoogleBusy(true)
     // On the sign-up tab, pass the optional profile fields so a brand-new Google
@@ -211,14 +201,14 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
 
             {formError && <p className="animate-fade-in rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700" role="alert">{formError}</p>}
 
-            <button type="submit" disabled={busy || testBusy || googleBusy} className="btn-primary w-full py-3">
+            <button type="submit" disabled={busy || googleBusy} className="btn-primary w-full py-3">
               {busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}
             </button>
             {mode === 'login' && (
               <button
                 type="button"
                 onClick={() => { setFormError(''); setForgotOpen(true) }}
-                disabled={busy || testBusy || googleBusy}
+                disabled={busy || googleBusy}
                 className="justify-self-center text-sm font-semibold text-brand-600 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Forgot Password?
@@ -233,7 +223,7 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
           <button
             type="button"
             onClick={continueWithGoogle}
-            disabled={busy || testBusy || googleBusy}
+            disabled={busy || googleBusy}
             className="btn-ghost w-full justify-center py-3"
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
@@ -244,27 +234,6 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
             </svg>
             {googleBusy ? 'Opening Google…' : 'Continue with Google'}
           </button>
-
-          <div className="my-6 flex items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-ink-400">
-            <span className="h-px flex-1 bg-ink-100" /> or <span className="h-px flex-1 bg-ink-100" />
-          </div>
-
-          <section className="rounded-2xl border border-dashed border-brand-300 bg-brand-50/70 p-4" aria-label="Testing mode">
-            <div className="flex items-start gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-brand-600 shadow-sm">
-                <FlaskConical className="h-5 w-5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 className="font-bold text-ink-900">Testing mode</h2>
-                <p className="mt-0.5 text-sm leading-relaxed text-ink-500">
-                  Log in without entering any information. Everything you add on the inside pages is saved only in this browser.
-                </p>
-              </div>
-            </div>
-            <button type="button" onClick={enterTestingMode} disabled={busy || testBusy || googleBusy} className="btn-primary mt-4 w-full justify-center py-2.5">
-              <FlaskConical className="h-4 w-4" /> {testBusy ? 'Opening testing mode…' : 'Enter testing mode'}
-            </button>
-          </section>
 
           <p className="mt-6 text-center text-sm text-ink-500">
             {mode === 'login' ? 'New to Petnexa?' : 'Already have an account?'}{' '}

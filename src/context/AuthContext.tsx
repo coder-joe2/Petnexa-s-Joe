@@ -15,7 +15,6 @@ import {
 } from 'firebase/auth'
 import type { PetType, User } from '../types'
 import { ApiError, api, errorText, getToken, setToken } from '../lib/api'
-import { TEST_TOKEN } from '../lib/testingMode'
 import { clearCachedAccount, readCachedUser, writeCachedUser } from '../lib/cache'
 import { resetSessionSync, seedSession, startSessionSync } from '../lib/sessionSync'
 import { firebaseAuth, googleProvider } from '../lib/firebase'
@@ -52,16 +51,12 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<string | null>
   /** Opens Google sign-in via Firebase Authentication. */
   loginWithGoogle: (profile?: GoogleProfileHint) => Promise<string | null>
-  /** Logs in instantly to a browser-only testing account; its data never leaves this device. */
-  loginTestMode: () => Promise<string | null>
   /** Sends a 6-digit password reset OTP to an existing account. */
   requestPasswordReset: (email: string) => Promise<string | null>
   /** Checks the OTP with the server before showing the change-password step. */
   verifyResetOtp: (email: string, otp: string) => Promise<string | null>
   /** Updates the password, logs the user in and opens Add Pet. */
   resetPassword: (email: string, otp: string, password: string) => Promise<string | null>
-  /** True while a testing-mode account is logged in. */
-  isTesting: boolean
   changePassword: (current: string, next: string) => Promise<string | null>
   updateProfile: (patch: EditableProfile) => void
   logout: () => void
@@ -215,28 +210,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
     return () => { cancelled = true }
   }, [exchangeFirebase, startSession, toast])
-
-  const loginTestMode = useCallback(async () => {
-    try {
-      await signOut(firebaseAuth).catch(() => {})
-      setToken(TEST_TOKEN)
-      // With the testing token saved, api() routes this call to localStorage.
-      const testUser = await api<User>('/auth/me')
-      seedSession(TEST_TOKEN, testUser)
-      writeCachedUser(testUser)
-      setLoading(false)
-      setUser(testUser)
-      replaceRouteUrl('addpet')
-      window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
-      return null
-    } catch (e) {
-      setToken(null)
-      resetSessionSync()
-      writeCachedUser(null)
-      setLoading(false)
-      return errorText(e)
-    }
-  }, [])
 
   const signup = useCallback(async (input: SignupInput) => {
     const cleanEmail = input.email.trim().toLowerCase()
@@ -395,7 +368,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const changePassword = useCallback(async (current: string, next: string) => {
-    const testing = getToken() === TEST_TOKEN
     try {
       const res = await api<{ ok: boolean; token?: string }>('/auth/change-password', 'POST', { current, next })
       if (res?.token) {
@@ -403,19 +375,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setToken(res.token)
         resetSessionSync()
       }
-      if (!testing) {
-        // Best-effort sync with Firebase Email/Password. If Firebase is out of sync (for
-        // example after an OTP reset), the API bcrypt hash remains authoritative and
-        // /api/auth/firebase rejects stale Firebase passwords on the next login.
-        const fbUser = firebaseAuth.currentUser
-        const fbEmail = fbUser?.email ?? user?.email
-        if (fbUser && fbEmail) {
-          try {
-            await reauthenticateWithCredential(fbUser, EmailAuthProvider.credential(fbEmail, current))
-            await updatePassword(fbUser, next)
-          } catch {
-            /* keep the successful API password change */
-          }
+      // Best-effort sync with Firebase Email/Password. If Firebase is out of sync (for
+      // example after an OTP reset), the API bcrypt hash remains authoritative and
+      // /api/auth/firebase rejects stale Firebase passwords on the next login.
+      const fbUser = firebaseAuth.currentUser
+      const fbEmail = fbUser?.email ?? user?.email
+      if (fbUser && fbEmail) {
+        try {
+          await reauthenticateWithCredential(fbUser, EmailAuthProvider.credential(fbEmail, current))
+          await updatePassword(fbUser, next)
+        } catch {
+          /* keep the successful API password change */
         }
       }
       return null
@@ -452,15 +422,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch((e) => toast(errorText(e), 'error'))
   }, [user, logout, toast])
 
-  const isTesting = user !== null && getToken() === TEST_TOKEN
   const value = useMemo(
     () => ({
-      user, loading, signup, login, loginWithGoogle, loginTestMode, requestPasswordReset, verifyResetOtp, resetPassword,
-      isTesting, changePassword, updateProfile, logout, deleteAccount,
+      user, loading, signup, login, loginWithGoogle, requestPasswordReset, verifyResetOtp, resetPassword,
+      changePassword, updateProfile, logout, deleteAccount,
     }),
     [
-      user, loading, signup, login, loginWithGoogle, loginTestMode, requestPasswordReset, verifyResetOtp, resetPassword,
-      isTesting, changePassword, updateProfile, logout, deleteAccount,
+      user, loading, signup, login, loginWithGoogle, requestPasswordReset, verifyResetOtp, resetPassword,
+      changePassword, updateProfile, logout, deleteAccount,
     ],
   )
 
