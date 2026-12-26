@@ -6,6 +6,8 @@ import { User, Pet, Vaccine, PasswordResetOtp } from '../models.js'
 import { requireAuth, signToken } from '../middleware.js'
 import { toClient } from '../serialize.js'
 import { sendEmail } from '../email.js'
+import { validatePassword } from '../passwordRules.js'
+import { withRole } from '../roles.js'
 import { verifyFirebaseIdToken } from '../firebase.js'
 
 const r = Router()
@@ -46,20 +48,6 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[ch]))
 
-// Keep in sync with src/lib/password.ts so every password-setting screen enforces the same rules.
-function validatePassword(password) {
-  if (typeof password !== 'string') {
-    return 'Password must include at least 8 characters, a mix of upper-case and lower-case characters, at least one number, and at least one special character.'
-  }
-  if (password.length > 200) return 'Password is too long.'
-  const missing = []
-  if (password.length < 8) missing.push('at least 8 characters')
-  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password)) missing.push('a mix of upper-case and lower-case characters')
-  if (!/\d/.test(password)) missing.push('at least one number')
-  if (!/[^A-Za-z0-9\s]/.test(password)) missing.push('at least one special character')
-  if (missing.length) return `Password must include ${missing.join(', ')}.`
-  return null
-}
 
 // Fire-and-forget welcome email: sending it must never delay signup or the Add Pet panel.
 function sendWelcomeEmail(user) {
@@ -144,7 +132,7 @@ r.post('/signup', async (req, res) => {
   if (petName?.trim()) {
     await Pet.create({ ownerId: user.id, name: petName.trim(), type: petType || 'Dog', breed: '', gender: 'Male', birthDate: '' })
   }
-  res.json({ token: signToken(String(user._id), user.tokenVersion ?? 0), user: toClient(user.toObject()) })
+  res.json({ token: signToken(String(user._id), user.tokenVersion ?? 0), user: withRole(toClient(user.toObject())) })
   // Account is finalized and the app is opening Add Pet: send the welcome invitation without blocking.
   sendWelcomeEmail(user)
 })
@@ -201,6 +189,8 @@ r.post('/firebase', async (req, res) => {
         user = byEmail
       }
     }
+
+    if (user?.blocked) return res.status(403).json({ error: 'This account is blocked. Contact the PetNexa team.' })
 
     if (user) {
       if (isPasswordSignIn) {
@@ -260,7 +250,7 @@ r.post('/firebase', async (req, res) => {
     }
 
     const plain = typeof user.toObject === 'function' ? user.toObject() : user
-    return res.json({ token: signToken(String(user._id), user.tokenVersion ?? 0), user: toClient(plain) })
+    return res.json({ token: signToken(String(user._id), user.tokenVersion ?? 0), user: withRole(toClient(plain)) })
   } catch (err) {
     console.error('[auth/firebase]', err)
     if (err?.code === 11000) {
@@ -275,7 +265,7 @@ r.post('/login', async (req, res) => {
   // Lean lookup keeps the login response light; passwordHash is used for the
   // bcrypt comparison and removed by toClient before sending the user back.
   const user = await User.findOne({ email: (email ?? '').trim().toLowerCase() })
-    .select('name email phone city avatar savedAlerts createdAt updatedAt passwordHash tokenVersion')
+    .select('name email phone city avatar savedAlerts createdAt updatedAt passwordHash tokenVersion role blocked mustChangePassword')
     .lean()
   if (!user) return res.status(404).json({ error: 'No account found with this email. Create one to get started.' })
   if (!user.passwordHash) {
@@ -284,7 +274,8 @@ r.post('/login', async (req, res) => {
   if (!(await bcrypt.compare(password ?? '', user.passwordHash))) {
     return res.status(401).json({ error: 'Incorrect password. Try again.' })
   }
-  res.json({ token: signToken(String(user._id), user.tokenVersion ?? 0), user: toClient(user) })
+  if (user.blocked) return res.status(403).json({ error: 'This account is blocked. Contact the PetNexa team.' })
+  res.json({ token: signToken(String(user._id), user.tokenVersion ?? 0), user: withRole(toClient(user)) })
 })
 
 r.post('/forgot-password', forgotLimiter, async (req, res) => {
@@ -384,7 +375,9 @@ r.post('/reset-password', resetLimiter, async (req, res) => {
     if (result.error) return res.status(result.status).json({ error: result.error })
     const { user, record } = result
 
+    if (user.blocked) return res.status(403).json({ error: 'This account is blocked. Contact the PetNexa team.' })
     user.passwordHash = await bcrypt.hash(next, 10)
+    user.mustChangePassword = false
     // Invalidate old sessions; the response below issues a fresh token for this login.
     user.tokenVersion = (user.tokenVersion ?? 0) + 1
     await user.save()
@@ -395,7 +388,7 @@ r.post('/reset-password', resetLimiter, async (req, res) => {
 
     return res.json({
       token: signToken(String(user._id), user.tokenVersion),
-      user: toClient(user.toObject()),
+      user: withRole(toClient(user.toObject())),
     })
   } catch (err) {
     console.error('[reset-password]', err)
@@ -406,7 +399,7 @@ r.post('/reset-password', resetLimiter, async (req, res) => {
 r.get('/me', requireAuth, async (req, res) => {
   const user = await User.findById(req.userId).select('-passwordHash -__v -tokenVersion').lean()
   if (!user) return res.status(401).json({ error: 'Please log in again.' })
-  res.json(toClient(user))
+  res.json(withRole(toClient(user)))
 })
 
 r.patch('/profile', requireAuth, async (req, res) => {
@@ -418,7 +411,7 @@ r.patch('/profile', requireAuth, async (req, res) => {
     .select('-passwordHash -__v -tokenVersion')
     .lean()
   if (!user) return res.status(401).json({ error: 'Please log in again.' })
-  res.json(toClient(user))
+  res.json(withRole(toClient(user)))
 })
 
 r.post('/change-password', requireAuth, async (req, res) => {
@@ -433,7 +426,11 @@ r.post('/change-password', requireAuth, async (req, res) => {
   if (!(await bcrypt.compare(current ?? '', user.passwordHash))) {
     return res.status(401).json({ error: 'Your current password is incorrect.' })
   }
+  if (user.mustChangePassword && next === current) {
+    return res.status(400).json({ error: 'Choose a password different from the temporary one.' })
+  }
   user.passwordHash = await bcrypt.hash(next, 10)
+  user.mustChangePassword = false
   user.tokenVersion = (user.tokenVersion ?? 0) + 1
   await user.save()
   res.json({ ok: true, token: signToken(String(user._id), user.tokenVersion) })

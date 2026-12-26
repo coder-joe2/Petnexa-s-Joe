@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Home, Info, LayoutGrid, LogIn, LogOut, Menu, PawPrint, QrCode, ShoppingBag, ShoppingCart, Sparkles, Syringe, User as UserIcon, Users, X, type LucideIcon } from 'lucide-react'
+import { Home, Info, LayoutGrid, LogIn, LogOut, Menu, PawPrint, QrCode, ShoppingBag, ShoppingCart, ShieldCheck, Sparkles, Syringe, User as UserIcon, Users, X, type LucideIcon } from 'lucide-react'
 import Logo from './Logo'
 import UserAvatar from './UserAvatar'
 import { useAuth } from '../context/AuthContext'
@@ -124,6 +124,8 @@ function AuthedNavbar({ route, onNavigate }: Props) {
     { route: 'addpet', label: 'Add Pet', icon: PawPrint },
     ...NAV.slice(1),
   ]
+  const isAdmin = user.role === 'admin' || user.role === 'owner'
+  const extraNav: { route: Route; label: string; icon: LucideIcon }[] = isAdmin ? [{ route: 'admin', label: 'Admin panel', icon: ShieldCheck }] : []
 
   return (
     <header className="sticky top-0 z-40 border-b border-ink-100 bg-white/85 backdrop-blur-lg">
@@ -172,6 +174,11 @@ function AuthedNavbar({ route, onNavigate }: Props) {
                 <button onClick={() => onNavigate('profile')} className="mt-2 flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-ink-50">
                   <UserIcon className="h-4 w-4" /> My profile
                 </button>
+                {isAdmin && (
+                  <button onClick={() => onNavigate('admin')} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-ink-50">
+                    <ShieldCheck className="h-4 w-4" /> Admin panel
+                  </button>
+                )}
                 <button onClick={logout} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50">
                   <LogOut className="h-4 w-4" /> Log out
                 </button>
@@ -195,7 +202,7 @@ function AuthedNavbar({ route, onNavigate }: Props) {
             </div>
           </div>
           <div className="grid gap-1">
-            {[...authedNav, { route: 'profile' as Route, label: 'My profile', icon: UserIcon }].map(({ route: r, label, icon: Icon }) => {
+            {[...authedNav, { route: 'profile' as Route, label: 'My profile', icon: UserIcon }, ...extraNav].map(({ route: r, label, icon: Icon }) => {
               const active = isActiveRoute(route, r)
               return (
                 <button

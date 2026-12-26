@@ -19,11 +19,15 @@ import Store from './pages/Store'
 import AIAnalyzer from './pages/AIAnalyzer'
 import Profile from './pages/Profile'
 import PublicPet from './pages/PublicPet'
+import Admin from './pages/Admin'
+import TempPassword from './pages/TempPassword'
 
 function Shell() {
   const { route, go, replace } = useRoute()
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'admin' || user?.role === 'owner'
   // The entry view ("/", "/home", "/addpet" or auth paths) is the Add Pet tab for signed-in users.
-  const shellRoute: Route = route === 'home' || route === 'login' || route === 'register' ? 'addpet' : route
+  const shellRoute: Route = route === 'home' || route === 'login' || route === 'register' || (route === 'admin' && !isAdmin) ? 'addpet' : route
 
   // Canonicalize the URL without adding a history entry so back/swipe-back keeps the exact entry.
   useEffect(() => {
@@ -41,6 +45,7 @@ function Shell() {
     store: <Store />,
     analyzer: <AIAnalyzer />,
     profile: <Profile onNavigate={go} />,
+    admin: <Admin />,
     login: <AddPet onNavigate={go} />,
     register: <AddPet onNavigate={go} />,
   }
@@ -95,6 +100,7 @@ export default function App() {
   if (scanned) return <PublicPet id={scanned[1]} />
   if (loading) return <p className="grid min-h-screen place-items-center font-semibold text-ink-500">Loading...</p>
   if (!user) return <PublicShell />
+  if (user.mustChangePassword) return <TempPassword />
 
   return (
     <PetProvider key={user.id} userId={user.id}>

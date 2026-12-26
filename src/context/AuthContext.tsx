@@ -375,6 +375,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setToken(res.token)
         resetSessionSync()
       }
+      setUser((u) => {
+        if (!u) return u
+        const fresh = { ...u, mustChangePassword: false }
+        writeCachedUser(fresh)
+        return fresh
+      })
       // Best-effort sync with Firebase Email/Password. If Firebase is out of sync (for
       // example after an OTP reset), the API bcrypt hash remains authoritative and
       // /api/auth/firebase rejects stale Firebase passwords on the next login.

@@ -31,6 +31,10 @@ const userSchema = new Schema({
   savedAlerts: { type: [String], default: [] },
   // Bumped on password changes/resets so tokens issued before the change stop working.
   tokenVersion: { type: Number, default: 0 },
+  // The owner is chosen by the OWNER_EMAIL env variable, never stored or set from the website.
+  role: { type: String, enum: ['user', 'admin'], default: 'user' },
+  blocked: { type: Boolean, default: false },
+  mustChangePassword: { type: Boolean, default: false },
 }, opts)
 
 export const User = model('User', userSchema)
@@ -101,3 +105,22 @@ const alertSchema = new Schema({
 }, opts)
 
 export const Alert = model('Alert', alertSchema)
+
+const productSchema = new Schema({
+  // String ids keep the original pr1..pr10 ids, so existing carts keep working.
+  _id: { type: String, default: () => crypto.randomBytes(8).toString('hex') },
+  name: { type: String, required: true },
+  category: { type: String, enum: ['Food', 'Toys', 'Care', 'Beds', 'Wear'], required: true },
+  price: { type: Number, required: true, min: 0 },
+  blurb: { type: String, default: '' },
+  imageUrl: { type: String, default: '' },
+  affiliateUrl: { type: String, default: '' },
+  icon: { type: String, default: 'gift' },
+  tone: { type: String, default: 'bg-brand-100 text-brand-700' },
+  rating: { type: Number, default: 4.5 },
+}, opts)
+
+export const Product = model('Product', productSchema)
+
+// Remembers one-time jobs, so deleted starter products do not come back on restart.
+export const Flag = model('Flag', new Schema({ _id: String }))

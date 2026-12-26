@@ -4,7 +4,6 @@ import PageHeader from '../components/PageHeader'
 import EmptyState from '../components/EmptyState'
 import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
-import { PRODUCTS } from '../data'
 import type { Product, ProductCategory } from '../types'
 import { inr } from '../lib/utils'
 
@@ -12,14 +11,14 @@ const ICONS: Record<Product['icon'], LucideIcon> = { bone: Bone, fish: Fish, bed
 const CATEGORIES: ('All' | ProductCategory)[] = ['All', 'Food', 'Toys', 'Care', 'Beds', 'Wear']
 
 export default function Store() {
-  const { add, lines, setOpen, count } = useCart()
+  const { add, lines, setOpen, count, products } = useCart()
   const toast = useToast()
   const [cat, setCat] = useState<'All' | ProductCategory>('All')
   const [q, setQ] = useState('')
 
   const items = useMemo(
-    () => PRODUCTS.filter((p) => (cat === 'All' || p.category === cat) && p.name.toLowerCase().includes(q.trim().toLowerCase())),
-    [cat, q],
+    () => (products ?? []).filter((p) => (cat === 'All' || p.category === cat) && p.name.toLowerCase().includes(q.trim().toLowerCase())),
+    [cat, q, products],
   )
 
   return (
@@ -43,17 +42,21 @@ export default function Store() {
         </div>
       </div>
 
-      {items.length === 0 ? (
+      {products === null ? (
+        <p className="py-10 text-center font-semibold text-ink-500">Loading products...</p>
+      ) : items.length === 0 ? (
         <EmptyState icon={Search} title="No products found" text="Try another category or a different search word." action={<button className="btn-ghost" onClick={() => { setCat('All'); setQ('') }}>Clear filters</button>} />
       ) : (
         <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {items.map((p, i) => {
-            const Icon = ICONS[p.icon]
+            const Icon = ICONS[p.icon] ?? Gift
             const inCart = lines.find((l) => l.product.id === p.id)?.qty ?? 0
             return (
               <article key={p.id} style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }} className="card group flex animate-fade-up flex-col overflow-hidden transition duration-300 hover:-translate-y-1 hover:shadow-xl">
                 <div className={`grid h-36 place-items-center ${p.tone}`}>
-                  <Icon className="h-14 w-14 transition duration-300 group-hover:scale-110 group-hover:-rotate-6" />
+                  {p.imageUrl
+                    ? <img src={p.imageUrl} alt={p.name} loading="lazy" className="h-36 w-full bg-white object-contain" />
+                    : <Icon className="h-14 w-14 transition duration-300 group-hover:scale-110 group-hover:-rotate-6" />}
                 </div>
                 <div className="flex flex-1 flex-col p-4">
                   <div className="flex items-center justify-between text-xs text-ink-500">
@@ -64,9 +67,13 @@ export default function Store() {
                   <p className="mt-1 text-sm text-ink-500">{p.blurb}</p>
                   <div className="mt-auto flex items-center justify-between pt-4">
                     <span className="font-display text-xl font-extrabold">{inr(p.price)}</span>
-                    <button className="btn-primary px-3.5 py-2" onClick={() => { add(p.id); toast(`${p.name} added to cart`) }}>
-                      <Plus className="h-4 w-4" /> {inCart ? `Add (${inCart})` : 'Add'}
-                    </button>
+                    {p.affiliateUrl ? (
+                      <a className="btn-primary px-3.5 py-2" href={p.affiliateUrl} target="_blank" rel="noopener noreferrer sponsored">Buy</a>
+                    ) : (
+                      <button className="btn-primary px-3.5 py-2" onClick={() => { add(p.id); toast(`${p.name} added to cart`) }}>
+                        <Plus className="h-4 w-4" /> {inCart ? `Add (${inCart})` : 'Add'}
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>
