@@ -1,11 +1,11 @@
 import type { Pet } from '../types'
 import PetAvatar from './PetAvatar'
 
-interface Props { pets: Pet[]; value: string; onChange: (id: string) => void }
+interface Props { pets: Pet[]; value: string; onChange: (id: string) => void; className?: string }
 
-export default function PetPicker({ pets, value, onChange }: Props) {
+export default function PetPicker({ pets, value, onChange, className = 'mb-6' }: Props) {
   return (
-    <div className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="tablist">
+    <div className={`-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 ${className}`} role="tablist">
       {pets.map((p) => {
         const active = p.id === value
         return (

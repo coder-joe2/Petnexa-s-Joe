@@ -86,13 +86,13 @@ export default function VaccineCalendar({ vaccines, petName }: { vaccines: Vacci
   return (
     <div className="card animate-fade-up overflow-hidden rounded-[2rem]">
       {/* Curved header */}
-      <div className="relative overflow-hidden bg-ink-900 px-6 pt-6 text-white">
+      <div className="relative overflow-hidden bg-ink-900 px-4 pt-5 text-white sm:px-6 sm:pt-6">
         <span className="absolute -right-10 -top-12 h-40 w-40 rounded-full bg-brand-500/20" aria-hidden />
         <span className="absolute -left-8 top-10 h-24 w-24 rounded-full bg-white/5" aria-hidden />
-        <div className="relative flex items-center justify-between gap-3">
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-400"><Syringe className="h-3.5 w-3.5" /> Vaccine calendar</p>
-            <h3 className="truncate font-display text-2xl font-extrabold">{monthLabel}</h3>
+            <h3 className="font-display text-xl font-extrabold sm:text-2xl">{monthLabel}</h3>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <button onClick={() => shift(-1)} aria-label="Previous month" className="grid h-9 w-9 place-items-center rounded-full bg-white/10 transition hover:bg-white/20 active:scale-90"><ChevronLeft className="h-4 w-4" /></button>
