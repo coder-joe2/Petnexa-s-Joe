@@ -113,6 +113,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false)
     setUser(res.user)
     replaceRouteUrl(nextRoute)
+    // When already inside the authed Shell (for example a reset from Profile > Security),
+    // notify the mounted router so it opens Add Pet immediately.
+    window.dispatchEvent(new PopStateEvent('popstate'))
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
   }
 

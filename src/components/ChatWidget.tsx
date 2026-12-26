@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AlertTriangle, Loader2, PawPrint, Send, X } from 'lucide-react'
 import { api, errorText } from '../lib/api'
+import { useAuth } from '../context/AuthContext'
 
 interface ChatMessage {
   id: number
@@ -10,6 +11,7 @@ interface ChatMessage {
 
 const MAX_MESSAGE_CHARS = 1500
 const MAX_SENT_HISTORY = 20
+const LOGIN_PROMPT = 'Kindly create an account or login.'
 const STARTERS = [
   'What can PetNexa do?',
   'How does the vaccination tracker work?',
@@ -17,6 +19,7 @@ const STARTERS = [
 ]
 
 export default function ChatWidget() {
+  const { user } = useAuth()
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [input, setInput] = useState('')
@@ -67,6 +70,12 @@ export default function ChatWidget() {
     if (loading) return
     const text = (raw ?? input).trim()
     if (!text) return
+    if (!user) {
+      setInput('')
+      setError(LOGIN_PROMPT)
+      inputRef.current?.focus()
+      return
+    }
     if (text.length > MAX_MESSAGE_CHARS) {
       setError(`Please keep your message under ${MAX_MESSAGE_CHARS.toLocaleString()} characters.`)
       return
@@ -222,7 +231,10 @@ export default function ChatWidget() {
 
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!open && !user) setError(LOGIN_PROMPT)
+          setOpen((o) => !o)
+        }}
         aria-label={open ? 'Close PetNexa Assistant chat' : 'Open PetNexa Assistant chat'}
         aria-expanded={open}
         aria-controls="petnexa-chat-panel"

@@ -44,6 +44,21 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[ch]))
 
+// Keep in sync with src/lib/password.ts so every password-setting screen enforces the same rules.
+function validatePassword(password) {
+  if (typeof password !== 'string') {
+    return 'Password must include at least 8 characters, a mix of upper-case and lower-case characters, at least one number, and at least one special character.'
+  }
+  if (password.length > 200) return 'Password is too long.'
+  const missing = []
+  if (password.length < 8) missing.push('at least 8 characters')
+  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password)) missing.push('a mix of upper-case and lower-case characters')
+  if (!/\d/.test(password)) missing.push('at least one number')
+  if (!/[^A-Za-z0-9\s]/.test(password)) missing.push('at least one special character')
+  if (missing.length) return `Password must include ${missing.join(', ')}.`
+  return null
+}
+
 // Fire-and-forget welcome email: sending it must never delay signup or the Add Pet panel.
 function sendWelcomeEmail(user) {
   const firstName = (user.name ?? '').trim().split(/\s+/)[0] || 'there'
@@ -111,9 +126,11 @@ async function checkOtp(email, rawOtp) {
 
 r.post('/signup', async (req, res) => {
   const { name, email, phone, city, password, petName, petType } = req.body ?? {}
-  if (!name?.trim() || !email?.trim() || !password || password.length < 6) {
-    return res.status(400).json({ error: 'Fill all fields. Password needs at least 6 characters.' })
+  if (!name?.trim() || !email?.trim() || !password) {
+    return res.status(400).json({ error: 'Fill all fields. Password is required.' })
   }
+  const passwordIssue = validatePassword(password)
+  if (passwordIssue) return res.status(400).json({ error: passwordIssue })
   const mail = email.trim().toLowerCase()
   if (await User.exists({ email: mail })) {
     return res.status(409).json({ error: 'An account with this email already exists. Log in instead.' })
@@ -233,10 +250,8 @@ r.post('/reset-password', resetLimiter, async (req, res) => {
   const email = normalizeEmail(req.body?.email)
   const otp = readOtp(req.body)
   const next = req.body?.newPassword ?? req.body?.password ?? req.body?.next
-  if (typeof next !== 'string' || next.length < 6) {
-    return res.status(400).json({ error: 'New password must be at least 6 characters.' })
-  }
-  if (next.length > 200) return res.status(400).json({ error: 'New password is too long.' })
+  const passwordIssue = validatePassword(next)
+  if (passwordIssue) return res.status(400).json({ error: passwordIssue })
 
   try {
     const result = await checkOtp(email, otp)
@@ -282,8 +297,8 @@ r.patch('/profile', requireAuth, async (req, res) => {
 
 r.post('/change-password', requireAuth, async (req, res) => {
   const { current, next } = req.body ?? {}
-  if (!next || next.length < 6) return res.status(400).json({ error: 'New password must be at least 6 characters.' })
-  if (next.length > 200) return res.status(400).json({ error: 'New password is too long.' })
+  const passwordIssue = validatePassword(next)
+  if (passwordIssue) return res.status(400).json({ error: passwordIssue })
   const user = await User.findById(req.userId)
   if (!user) return res.status(401).json({ error: 'Please log in again.' })
   if (!(await bcrypt.compare(current ?? '', user.passwordHash))) {

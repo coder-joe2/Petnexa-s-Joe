@@ -92,7 +92,8 @@ function PublicShell() {
           : <Auth key={isLogin ? 'login' : 'signup'} initialMode={isLogin ? 'login' : 'signup'} />}
       </main>
       <Footer onNavigate={go} />
-      <ChatWidget />
+      {/* Hide the floating Ask Petnexa button on Login/Register (all Auth pages). */}
+      {isPublic && <ChatWidget />}
     </div>
   )
 }

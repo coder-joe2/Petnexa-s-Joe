@@ -1,4 +1,5 @@
 import { SEED_ALERTS, SEED_POSTS } from '../data'
+import { isStrongPassword, PASSWORD_RULES_ERROR } from './password'
 import type { EmergencyInfo, LitterAlert, Pet, PetType, Post, PublicPet, User, Vaccine } from '../types'
 
 /** Saved in localStorage in place of a real JWT while the app is in testing mode. */
@@ -177,7 +178,7 @@ export function localApiRequest<T>(path: string, method = 'GET', body?: unknown)
     }
     if (parts[1] === 'change-password' && verb === 'POST') {
       const next = typeof payload.next === 'string' ? payload.next : ''
-      if (next.length < 6) throw new LocalApiError(400, 'New password must be at least 6 characters.')
+      if (!isStrongPassword(next)) throw new LocalApiError(400, PASSWORD_RULES_ERROR)
       const store = getStore()
       store.passwordUpdatedAt = now()
       saveStore(store)
