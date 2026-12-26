@@ -41,7 +41,7 @@ function StuckSyringe({ liquid, delay }: { liquid: string; delay: number }) {
   )
 }
 
-export default function VaccineCalendar({ vaccines, petName }: { vaccines: Vaccine[]; petName: string }) {
+export default function VaccineCalendar({ vaccines, petName, onDateClick }: { vaccines: Vaccine[]; petName: string; onDateClick?: (date: string) => void }) {
   const today = todayISO()
 
   const byDate = useMemo(() => {
@@ -130,7 +130,7 @@ export default function VaccineCalendar({ vaccines, petName }: { vaccines: Vacci
             return (
               <button
                 key={date}
-                onClick={() => setSelected(date)}
+                onClick={() => { setSelected(date); onDateClick?.(date) }}
                 aria-label={label}
                 aria-pressed={isSel}
                 className="relative flex h-14 flex-col items-center justify-end pb-1 outline-none"

@@ -13,8 +13,15 @@ import { initials, timeAgo } from '../lib/utils'
 
 const TAGS = ['Question', 'Health', 'Tips', 'Story']
 
-export default function Community() {
-  const [tab, setTab] = useState<'feed' | 'alerts'>('feed')
+type CommunityTab = 'feed' | 'alerts'
+
+export default function Community({ tab: controlledTab, onTabChange }: { tab?: CommunityTab; onTabChange?: (tab: CommunityTab) => void } = {}) {
+  const [localTab, setLocalTab] = useState<CommunityTab>('feed')
+  const tab = controlledTab ?? localTab
+  const setTab = (next: CommunityTab) => {
+    if (onTabChange) onTabChange(next)
+    else setLocalTab(next)
+  }
   return (
     <div className="container-x py-10">
       <PageHeader icon={Users} title="Community" subtitle="Share stories, ask questions and see newborn litter alerts from other pet parents." />

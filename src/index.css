@@ -26,6 +26,13 @@
   .chip { @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold; }
 }
 
+@media (max-width: 1023px) {
+  /* Keep toasts clear of the signed-in bottom navigation and chat button. */
+  body:has(nav[aria-label="Mobile bottom navigation"]) .toast-stack {
+    bottom: calc(10rem + env(safe-area-inset-bottom));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Home, Info, LayoutGrid, LogIn, LogOut, Menu, PawPrint, QrCode, ShoppingBag, ShoppingCart, ShieldCheck, Sparkles, Syringe, User as UserIcon, Users, X, type LucideIcon } from 'lucide-react'
+import { Bell, Home, Info, LayoutGrid, LogIn, LogOut, Menu, PawPrint, QrCode, ShoppingBag, ShoppingCart, ShieldCheck, Sparkles, Syringe, User as UserIcon, Users, X, type LucideIcon } from 'lucide-react'
 import Logo from './Logo'
 import UserAvatar from './UserAvatar'
 import { useAuth } from '../context/AuthContext'
@@ -99,20 +99,22 @@ function PublicNavbar({ route, onNavigate }: Props) {
 function AuthedNavbar({ route, onNavigate }: Props) {
   const { user, logout } = useAuth()
   const cart = useCartOptional()
-  const [menu, setMenu] = useState(false)
   const [drop, setDrop] = useState(false)
+  const [notif, setNotif] = useState(false)
   const dropRef = useRef<HTMLDivElement>(null)
+  const notifRef = useRef<HTMLDivElement>(null)
   const count = cart?.count ?? 0
   const setOpen = cart?.setOpen ?? (() => {})
 
   useEffect(() => {
-    setMenu(false)
     setDrop(false)
+    setNotif(false)
   }, [route])
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
       if (dropRef.current && !dropRef.current.contains(e.target as Node)) setDrop(false)
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotif(false)
     }
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
@@ -125,7 +127,6 @@ function AuthedNavbar({ route, onNavigate }: Props) {
     ...NAV.slice(1),
   ]
   const isAdmin = user.role === 'admin' || user.role === 'owner'
-  const extraNav: { route: Route; label: string; icon: LucideIcon }[] = isAdmin ? [{ route: 'admin', label: 'Admin panel', icon: ShieldCheck }] : []
 
   return (
     <header className="sticky top-0 z-40 border-b border-ink-100 bg-white/85 backdrop-blur-lg">
@@ -153,7 +154,7 @@ function AuthedNavbar({ route, onNavigate }: Props) {
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button onClick={() => setOpen(true)} className="relative rounded-xl p-2.5 text-ink-800 transition hover:bg-ink-50" aria-label={`Cart, ${count} items`}>
             <ShoppingCart className="h-5 w-5" />
             {count > 0 && (
@@ -162,7 +163,7 @@ function AuthedNavbar({ route, onNavigate }: Props) {
           </button>
 
           <div ref={dropRef} className="relative hidden lg:block">
-            <button onClick={() => setDrop((d) => !d)} className="flex items-center rounded-full ring-2 ring-transparent transition hover:ring-brand-500/40" aria-label="Account menu">
+            <button onClick={() => { setDrop((d) => !d); setNotif(false) }} className="flex items-center rounded-full ring-2 ring-transparent transition hover:ring-brand-500/40" aria-label="Account menu">
               <UserAvatar user={user} />
             </button>
             {drop && (
@@ -186,42 +187,30 @@ function AuthedNavbar({ route, onNavigate }: Props) {
             )}
           </div>
 
-          <button onClick={() => setMenu((m) => !m)} className="rounded-xl p-2.5 text-ink-800 hover:bg-ink-50 lg:hidden" aria-label="Toggle menu" aria-expanded={menu}>
-            {menu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+          <div ref={notifRef} className="relative">
+            <button
+              type="button"
+              onClick={() => { setNotif((n) => !n); setDrop(false) }}
+              className="relative rounded-xl p-2.5 text-ink-800 transition hover:bg-ink-50"
+              aria-label="Notifications"
+              aria-expanded={notif}
+            >
+              <Bell className="h-5 w-5" />
+            </button>
+            {notif && (
+              <div role="dialog" aria-label="Notifications" className="absolute right-0 mt-3 w-64 animate-slide-down rounded-2xl border border-ink-100 bg-white p-4 shadow-xl">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="font-semibold">Notifications</p>
+                  <button type="button" onClick={() => setNotif(false)} aria-label="Close notifications" className="rounded-lg p-1 text-ink-500 transition hover:bg-ink-50 hover:text-ink-900">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="mt-1 text-sm text-ink-500">You&rsquo;re all caught up. New reminders and updates will appear here.</p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
-
-      {menu && (
-        <nav className="animate-slide-down border-t border-ink-100 bg-white px-4 pb-5 pt-3 lg:hidden" aria-label="Mobile">
-          <div className="mb-3 flex items-center gap-3 rounded-2xl bg-ink-50 p-3">
-            <UserAvatar user={user} className="h-11 w-11" />
-            <div className="min-w-0">
-              <p className="truncate font-semibold">{user.name}</p>
-              <p className="truncate text-xs text-ink-500">{user.email}</p>
-            </div>
-          </div>
-          <div className="grid gap-1">
-            {[...authedNav, { route: 'profile' as Route, label: 'My profile', icon: UserIcon }, ...extraNav].map(({ route: r, label, icon: Icon }) => {
-              const active = isActiveRoute(route, r)
-              return (
-                <button
-                  key={r}
-                  onClick={() => onNavigate(r)}
-                  aria-current={active ? 'page' : undefined}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold ${active ? 'bg-ink-900 text-white' : 'text-ink-800 hover:bg-ink-50'}`}
-                >
-                  <Icon className="h-5 w-5" />
-                  {label}
-                </button>
-              )
-            })}
-            <button onClick={logout} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-red-600 hover:bg-red-50">
-              <LogOut className="h-5 w-5" /> Log out
-            </button>
-          </div>
-        </nav>
-      )}
     </header>
   )
 }

@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
+import BottomNav from './components/BottomNav'
 import CartDrawer from './components/CartDrawer'
 import ChatWidget from './components/ChatWidget'
 import { useAuth } from './context/AuthContext'
@@ -25,6 +26,7 @@ import TempPassword from './pages/TempPassword'
 function Shell() {
   const { route, go, replace } = useRoute()
   const { user } = useAuth()
+  const [communityTab, setCommunityTab] = useState<'feed' | 'alerts'>('feed')
   const isAdmin = user?.role === 'admin' || user?.role === 'owner'
   // The entry view ("/", "/home", "/addpet" or auth paths) is the Add Pet tab for signed-in users.
   const shellRoute: Route = route === 'home' || route === 'login' || route === 'register' || (route === 'admin' && !isAdmin) ? 'addpet' : route
@@ -41,7 +43,7 @@ function Shell() {
     addpet: <AddPet onNavigate={go} />,
     vaccination: <Vaccination onNavigate={go} />,
     emergency: <EmergencyQR onNavigate={go} />,
-    community: <Community />,
+    community: <Community tab={communityTab} onTabChange={setCommunityTab} />,
     store: <Store />,
     analyzer: <AIAnalyzer />,
     profile: <Profile onNavigate={go} />,
@@ -53,8 +55,13 @@ function Shell() {
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar route={shellRoute} onNavigate={go} />
-      <main key={shellRoute} className="flex-1 animate-fade-in">{pages[shellRoute]}</main>
-      <Footer onNavigate={go} />
+      <main key={shellRoute} className="flex-1 animate-fade-in pb-24 lg:pb-0">{pages[shellRoute]}</main>
+      <Footer />
+      <BottomNav
+        route={shellRoute}
+        onNavigate={go}
+        onOpenCommunity={(tab) => { setCommunityTab(tab); go('community') }}
+      />
       <CartDrawer />
       <ChatWidget />
     </div>
@@ -87,7 +94,7 @@ function PublicShell() {
           ? publicPages[route]
           : <Auth key={isLogin ? 'login' : 'signup'} initialMode={isLogin ? 'login' : 'signup'} />}
       </main>
-      <Footer onNavigate={go} />
+      <Footer />
       {/* Hide the floating Ask Petnexa button on Login/Register (all Auth pages). */}
       {isPublic && <ChatWidget />}
     </div>

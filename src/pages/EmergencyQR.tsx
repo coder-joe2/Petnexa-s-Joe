@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Copy, Download, PawPrint, QrCode, Save } from 'lucide-react'
+import { Copy, Download, PawPrint, QrCode, Save, Search } from 'lucide-react'
 import { QRCodeCanvas } from 'qrcode.react'
 import PageHeader from '../components/PageHeader'
 import PetPicker from '../components/PetPicker'
@@ -42,9 +42,21 @@ function TagEditor({ pet }: { pet: Pet }) {
   )
 
   const [isLost, setIsLost] = useState(pet.isLost ?? false)
+  const [savingLost, setSavingLost] = useState(false)
   const link = publicLink(pet.publicId ?? '')
 
   const set = (k: keyof EmergencyInfo, v: string) => setForm((f) => ({ ...f, [k]: v }))
+
+  const toggleLost = async () => {
+    if (savingLost) return
+    const next = !isLost
+    setIsLost(next)
+    setSavingLost(true)
+    const ok = await updatePet(pet.id, { isLost: next })
+    setSavingLost(false)
+    if (ok) toast(next ? `${pet.name} is marked as lost` : `${pet.name} is marked as found`)
+    else setIsLost(!next)
+  }
 
   const save = async () => {
     const ok = await updatePet(pet.id, { emergency: form, isLost })
@@ -89,10 +101,32 @@ function TagEditor({ pet }: { pet: Pet }) {
         <Field label="Allergies and medical notes" hint={`${form.medical.length}/200 characters`}>
           <textarea className="input min-h-24 resize-y" maxLength={200} value={form.medical} onChange={(e) => set('medical', e.target.value)} placeholder="e.g. Allergic to chicken. On thyroid medicine." />
         </Field>
-        <label className="flex items-center gap-2 text-sm font-semibold">
-          <input type="checkbox" checked={isLost} onChange={(e) => setIsLost(e.target.checked)} />
-          Mark as lost (scan page la red banner varum)
-        </label>
+        <div className="flex items-center justify-between gap-4 rounded-2xl border border-ink-100 bg-ink-50 p-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition ${isLost ? 'bg-red-100 text-red-600' : 'bg-white text-ink-500'}`}>
+              <Search className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <p id="find-my-dog-label" className="font-semibold text-ink-900">Find My Dog</p>
+              <p className="mt-0.5 text-xs text-ink-500">
+                {isLost
+                  ? 'Lost mode is ON. The scan page shows the red lost-pet banner.'
+                  : 'Turn this on if your dog is lost. The scan page will show the red banner.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isLost}
+            aria-labelledby="find-my-dog-label"
+            onClick={toggleLost}
+            disabled={savingLost}
+            className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-60 ${isLost ? 'bg-red-500' : 'bg-ink-300'}`}
+          >
+            <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${isLost ? 'left-6' : 'left-1'}`} />
+          </button>
+        </div>
         <div className="flex justify-end"><button className="btn-dark" onClick={save}><Save className="h-4 w-4" /> Save details</button></div>
       </div>
 

@@ -109,7 +109,7 @@ export default function ChatWidget() {
           id="petnexa-chat-panel"
           role="dialog"
           aria-label="PetNexa Assistant help chat"
-          className="fixed inset-x-3 bottom-[5.5rem] z-40 flex h-[min(560px,calc(100vh-8rem))] animate-sheet flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-2xl sm:inset-x-auto sm:bottom-24 sm:right-5 sm:w-[380px]"
+          className={`fixed inset-x-3 z-40 flex min-h-0 animate-sheet flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-2xl sm:inset-x-auto sm:right-5 sm:w-[380px] ${user ? 'bottom-[10.5rem] h-[min(560px,calc(100vh-12.5rem))] lg:bottom-24 lg:h-[min(560px,calc(100vh-8rem))]' : 'bottom-[5.5rem] h-[min(560px,calc(100vh-8rem))] sm:bottom-24'}`}
         >
           <header className="flex items-center gap-3 border-b border-ink-100 bg-white px-4 py-3.5">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-500 text-white shadow-md shadow-brand-500/25">
@@ -240,7 +240,7 @@ export default function ChatWidget() {
         aria-controls="petnexa-chat-panel"
         aria-haspopup="dialog"
         title={open ? 'Close chat' : 'Ask PetNexa'}
-        className="group fixed bottom-5 right-5 z-40 grid h-14 w-14 place-items-center rounded-2xl bg-brand-500 text-white shadow-xl shadow-brand-500/35 transition duration-200 hover:-translate-y-0.5 hover:bg-brand-600 active:scale-95"
+        className={`group fixed right-5 z-40 grid h-14 w-14 place-items-center rounded-2xl bg-brand-500 text-white shadow-xl shadow-brand-500/35 transition duration-200 hover:-translate-y-0.5 hover:bg-brand-600 active:scale-95 ${user ? 'bottom-24 lg:bottom-5' : 'bottom-5'}`}
       >
         {open ? <X className="h-6 w-6" /> : <PawPrint className="h-6 w-6" />}
       </button>
