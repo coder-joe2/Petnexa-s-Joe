@@ -50,6 +50,12 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
           VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
 
+      - name: Verify versioned build output
+        run: |
+          test -f dist/version.json
+          cat dist/version.json
+          grep -Eq 'assets/index-[A-Za-z0-9_-]+\.(js|css)' dist/index.html
+
       - name: Install server dependencies
         run: npm --prefix server ci
 

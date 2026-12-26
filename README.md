@@ -67,6 +67,14 @@ The website uses Firebase Authentication for **Sign in with Google** and **Email
 - The website sends the Firebase ID token to `POST /api/auth/firebase`; the server verifies it with `firebase-admin` (project ID only, no service-account key needed) and creates/links the MongoDB user, then returns the app's 30-day JWT.
 - Existing MongoDB accounts and the custom Gmail OTP reset / Profile Security password flows continue to work. If an in-app OTP reset changes the password, the API bcrypt hash becomes authoritative and any stale Firebase password is rejected on the next sign-in.
 
+## GitHub Pages updates & cache busting
+
+- Vite outputs content-hashed JS/CSS bundles under `dist/assets/` so a new deployment never reuses an old asset URL.
+- Every build emits `dist/version.json` with a unique `version`/`buildId`, commit SHA (`GITHUB_SHA` in Actions) and build timestamp.
+- `VersionUpdater` checks `version.json` on load, tab focus/visibility, reconnect and every 5 minutes using `cache: "no-store"`. When a newer build is found it shows **Updating to latest version…** and navigates once with a cache-busting query string so GitHub Pages serves the new `index.html`. A `sessionStorage` guard prevents reload loops and falls back to a **Reload** prompt if the page is still stale.
+- No Service Worker is registered, so there are no app-shell caches to invalidate.
+- The GitHub Actions workflow uploads `dist/` through `actions/upload-pages-artifact@v3` and deploys it with `actions/deploy-pages@v4`.
+
 ## What is saved in MongoDB
 
 | Collection | Contents |
@@ -145,5 +153,6 @@ src/
   context/                  Auth, Pet (pets + vaccines), Cart, Toast
   components/VaccineCalendar.tsx   curved calendar with syringes on upcoming dates
   components/ChatWidget.tsx        floating PetNexa Assistant chat button and panel
+  components/VersionUpdater.tsx    checks version.json and auto-reloads stale tabs
   pages/                    Auth, Home, Vaccination, EmergencyQR, PublicPet, Community, Store, AIAnalyzer, Profile
 ```
