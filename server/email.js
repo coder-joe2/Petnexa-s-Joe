@@ -1,14 +1,28 @@
-// Reusable email utility: uses Resend HTTP API (port 443) when RESEND_API_KEY is set,
-// or falls back to Gmail SMTP via nodemailer for local development.
+// Reusable email utility:
+// 1. Brevo HTTP API (port 443) when BREVO_API_KEY is set (sends to any recipient with a verified Gmail sender)
+// 2. Resend HTTP API (port 443) when RESEND_API_KEY is set
+// 3. Gmail SMTP via nodemailer for local development
 // Credentials are read from environment variables only and never sent to the browser.
 import './loadEnv.js'
 import nodemailer from 'nodemailer'
 
+const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email'
 const RESEND_API_URL = 'https://api.resend.com/emails'
 const DEFAULT_RESEND_FROM = 'PetNexa <onboarding@resend.dev>'
 const SMTP_HOST = 'smtp.gmail.com'
 const SMTP_PORT = 465
 const DEFAULT_FROM_NAME = 'PetNexa'
+
+function getBrevoConfig() {
+  const apiKey = (process.env.BREVO_API_KEY ?? '').trim()
+  if (!apiKey) return null
+  const senderEmail = (process.env.BREVO_SENDER_EMAIL ?? process.env.EMAIL_USER ?? '').trim()
+  if (!senderEmail) {
+    throw new Error('BREVO_SENDER_EMAIL (or EMAIL_USER) must be set to your verified Brevo sender email.')
+  }
+  const senderName = (process.env.BREVO_SENDER_NAME ?? '').trim() || DEFAULT_FROM_NAME
+  return { apiKey, senderEmail, senderName }
+}
 
 function getResendConfig() {
   const apiKey = (process.env.RESEND_API_KEY ?? '').trim()
@@ -22,7 +36,7 @@ function requireEmailConfig() {
   // Google displays App Passwords with spaces; strip them so both forms work.
   const pass = (process.env.EMAIL_PASS ?? '').replace(/\s+/g, '')
   if (!user || !pass) {
-    throw new Error('Email service is not configured. Set RESEND_API_KEY or EMAIL_USER/EMAIL_PASS.')
+    throw new Error('Email service is not configured. Set BREVO_API_KEY, RESEND_API_KEY, or EMAIL_USER/EMAIL_PASS.')
   }
   return { user, pass }
 }
@@ -38,6 +52,32 @@ function createTransporter() {
     greetingTimeout: 15000,
     socketTimeout: 30000,
   })
+}
+
+async function sendViaBrevo({ apiKey, senderEmail, senderName }, to, subject, text, html) {
+  const res = await fetch(BREVO_API_URL, {
+    method: 'POST',
+    headers: {
+      'api-key': apiKey,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      sender: { name: senderName, email: senderEmail },
+      to: [{ email: to }],
+      subject,
+      textContent: typeof text === 'string' ? text : '',
+      ...(typeof html === 'string' && html ? { htmlContent: html } : {}),
+    }),
+    signal: AbortSignal.timeout(15000),
+  })
+
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(data?.message || `Brevo API failed with status ${res.status}`)
+  }
+  console.log(`Email sent via Brevo to ${to} (messageId: ${data?.messageId ?? 'unknown'})`)
+  return data
 }
 
 async function sendViaResend({ apiKey, from }, to, subject, text, html) {
@@ -87,6 +127,11 @@ export async function sendEmail(to, subject, text, html) {
   }
 
   try {
+    const brevoConfig = getBrevoConfig()
+    if (brevoConfig) {
+      return await sendViaBrevo(brevoConfig, recipient, cleanSubject, text, html)
+    }
+
     const resendConfig = getResendConfig()
     if (resendConfig) {
       return await sendViaResend(resendConfig, recipient, cleanSubject, text, html)
@@ -114,6 +159,10 @@ export async function sendEmail(to, subject, text, html) {
  */
 export async function verifyEmailConnection() {
   try {
+    if (getBrevoConfig()) {
+      console.log('Brevo API key configured.')
+      return true
+    }
     if (getResendConfig()) {
       console.log('Resend API key configured.')
       return true
