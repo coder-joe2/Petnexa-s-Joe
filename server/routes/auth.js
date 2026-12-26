@@ -6,7 +6,9 @@ import { User, Pet, Vaccine, PasswordResetOtp } from '../models.js'
 import { requireAuth, signToken } from '../middleware.js'
 import { toClient } from '../serialize.js'
 import { sendEmail } from '../email.js'
+import { validatePassword } from '../passwordRules.js'
 import { withRole } from '../roles.js'
+import { verifyFirebaseIdToken } from '../firebase.js'
 
 const r = Router()
 
@@ -40,10 +42,12 @@ const resetLimiter = rateLimit({
 })
 
 const normalizeEmail = (value) => (typeof value === 'string' ? value.trim().toLowerCase() : '')
+const cleanText = (value, max = 120) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[ch]))
+
 
 // Fire-and-forget welcome email: sending it must never delay signup or the Add Pet panel.
 function sendWelcomeEmail(user) {
@@ -112,9 +116,11 @@ async function checkOtp(email, rawOtp) {
 
 r.post('/signup', async (req, res) => {
   const { name, email, phone, city, password, petName, petType } = req.body ?? {}
-  if (!name?.trim() || !email?.trim() || !password || password.length < 6) {
-    return res.status(400).json({ error: 'Fill all fields. Password needs at least 6 characters.' })
+  if (!name?.trim() || !email?.trim() || !password) {
+    return res.status(400).json({ error: 'Fill all fields. Password is required.' })
   }
+  const passwordIssue = validatePassword(password)
+  if (passwordIssue) return res.status(400).json({ error: passwordIssue })
   const mail = email.trim().toLowerCase()
   if (await User.exists({ email: mail })) {
     return res.status(409).json({ error: 'An account with this email already exists. Log in instead.' })
@@ -131,6 +137,129 @@ r.post('/signup', async (req, res) => {
   sendWelcomeEmail(user)
 })
 
+/**
+ * Signs in (or creates) the MongoDB account after Firebase Authentication has
+ * verified a Google or Email/Password user. The Firebase ID token is verified
+ * server-side and the API still returns the app's own 30-day JWT.
+ */
+r.post('/firebase', async (req, res) => {
+  const { idToken, name, phone, city, petName, petType, password, signUp } = req.body ?? {}
+  if (typeof idToken !== 'string' || !idToken.trim()) {
+    return res.status(400).json({ error: 'Missing Firebase sign-in token.' })
+  }
+
+  let decoded
+  try {
+    decoded = await verifyFirebaseIdToken(idToken.trim())
+  } catch (err) {
+    console.warn('[auth/firebase] Could not verify ID token:', err?.code ?? err?.message ?? err)
+    return res.status(401).json({ error: 'Your sign-in expired. Please try again.' })
+  }
+
+  const email = normalizeEmail(decoded.email)
+  if (!email) {
+    return res.status(400).json({ error: 'Your sign-in provider did not share an email address.' })
+  }
+
+  const provider = decoded.firebase?.sign_in_provider ?? ''
+  const isPasswordSignIn = provider === 'password'
+  if (!isPasswordSignIn) {
+    if (provider !== 'google.com') {
+      return res.status(400).json({ error: 'Unsupported sign-in method.' })
+    }
+    if (decoded.email_verified !== true) {
+      return res.status(400).json({ error: 'Please verify your email address before continuing.' })
+    }
+  }
+  if (isPasswordSignIn && (typeof password !== 'string' || password.length === 0)) {
+    return res.status(400).json({ error: 'Password is required for email sign-in.' })
+  }
+
+  try {
+    let user = await User.findOne({ firebaseUid: decoded.uid })
+    if (!user) {
+      const byEmail = await User.findOne({ email })
+      if (byEmail) {
+        if (byEmail.firebaseUid && byEmail.firebaseUid !== decoded.uid) {
+          return res.status(409).json({ error: 'This email is already linked to a different sign-in method. Please use your existing login.' })
+        }
+        if (signUp === true && !byEmail.firebaseUid) {
+          return res.status(409).json({ error: 'An account with this email already exists. Log in instead.' })
+        }
+        user = byEmail
+      }
+    }
+
+    if (user?.blocked) return res.status(403).json({ error: 'This account is blocked. Contact the PetNexa team.' })
+
+    if (user) {
+      if (isPasswordSignIn) {
+        if (user.passwordHash) {
+          // Keep the local password in sync with custom reset/change-password flows so an
+          // old Firebase password can never bypass a reset done inside PetNexa.
+          const matches = await bcrypt.compare(password, user.passwordHash)
+          if (!matches) return res.status(401).json({ error: 'Incorrect password. Try again.' })
+        } else {
+          user.passwordHash = await bcrypt.hash(password, 10)
+        }
+      }
+      let changed = false
+      if (!user.firebaseUid) {
+        user.firebaseUid = decoded.uid
+        changed = true
+      }
+      if (!user.avatar && typeof decoded.picture === 'string' && decoded.picture) {
+        user.avatar = decoded.picture
+        changed = true
+      }
+      if (!user.name) {
+        const fallbackName = cleanText(name, 80) || cleanText(decoded.name, 80) || email.split('@')[0]
+        if (fallbackName) {
+          user.name = fallbackName
+          changed = true
+        }
+      }
+      if (changed) await user.save()
+    } else {
+      if (isPasswordSignIn) {
+        const passwordIssue = validatePassword(password)
+        if (passwordIssue) return res.status(400).json({ error: passwordIssue })
+      }
+      const profileName = cleanText(name, 80) || cleanText(decoded.name, 80) || email.split('@')[0] || 'PetNexa user'
+      user = await User.create({
+        name: profileName,
+        email,
+        phone: cleanText(phone, 30),
+        city: cleanText(city, 80),
+        avatar: typeof decoded.picture === 'string' ? decoded.picture : '',
+        firebaseUid: decoded.uid,
+        passwordHash: isPasswordSignIn ? await bcrypt.hash(password, 10) : undefined,
+      })
+      const safePetName = cleanText(petName, 80)
+      if (safePetName) {
+        await Pet.create({
+          ownerId: user.id,
+          name: safePetName,
+          type: cleanText(petType, 40) || 'Dog',
+          breed: '',
+          gender: 'Male',
+          birthDate: '',
+        })
+      }
+      sendWelcomeEmail(user)
+    }
+
+    const plain = typeof user.toObject === 'function' ? user.toObject() : user
+    return res.json({ token: signToken(String(user._id), user.tokenVersion ?? 0), user: withRole(toClient(plain)) })
+  } catch (err) {
+    console.error('[auth/firebase]', err)
+    if (err?.code === 11000) {
+      return res.status(409).json({ error: 'An account with this email already exists. Log in instead.' })
+    }
+    return res.status(500).json({ error: 'Could not complete sign-in. Please try again.' })
+  }
+})
+
 r.post('/login', async (req, res) => {
   const { email, password } = req.body ?? {}
   // Lean lookup keeps the login response light; passwordHash is used for the
@@ -139,6 +268,9 @@ r.post('/login', async (req, res) => {
     .select('name email phone city avatar savedAlerts createdAt updatedAt passwordHash tokenVersion role blocked mustChangePassword')
     .lean()
   if (!user) return res.status(404).json({ error: 'No account found with this email. Create one to get started.' })
+  if (!user.passwordHash) {
+    return res.status(401).json({ error: 'This account uses Google sign-in. Continue with Google instead.' })
+  }
   if (!(await bcrypt.compare(password ?? '', user.passwordHash))) {
     return res.status(401).json({ error: 'Incorrect password. Try again.' })
   }
@@ -235,10 +367,8 @@ r.post('/reset-password', resetLimiter, async (req, res) => {
   const email = normalizeEmail(req.body?.email)
   const otp = readOtp(req.body)
   const next = req.body?.newPassword ?? req.body?.password ?? req.body?.next
-  if (typeof next !== 'string' || next.length < 6) {
-    return res.status(400).json({ error: 'New password must be at least 6 characters.' })
-  }
-  if (next.length > 200) return res.status(400).json({ error: 'New password is too long.' })
+  const passwordIssue = validatePassword(next)
+  if (passwordIssue) return res.status(400).json({ error: passwordIssue })
 
   try {
     const result = await checkOtp(email, otp)
@@ -286,10 +416,13 @@ r.patch('/profile', requireAuth, async (req, res) => {
 
 r.post('/change-password', requireAuth, async (req, res) => {
   const { current, next } = req.body ?? {}
-  if (!next || next.length < 6) return res.status(400).json({ error: 'New password must be at least 6 characters.' })
-  if (next.length > 200) return res.status(400).json({ error: 'New password is too long.' })
+  const passwordIssue = validatePassword(next)
+  if (passwordIssue) return res.status(400).json({ error: passwordIssue })
   const user = await User.findById(req.userId)
   if (!user) return res.status(401).json({ error: 'Please log in again.' })
+  if (!user.passwordHash) {
+    return res.status(400).json({ error: 'Your account uses Google sign-in and has no password yet. Use Forgot Password to set one.' })
+  }
   if (!(await bcrypt.compare(current ?? '', user.passwordHash))) {
     return res.status(401).json({ error: 'Your current password is incorrect.' })
   }

@@ -11,6 +11,7 @@ const json = {
     delete ret._id
     delete ret.passwordHash
     delete ret.tokenVersion
+    delete ret.firebaseUid
     if (ret.createdAt && !ret.time) ret.time = ret.createdAt
     return ret
   },
@@ -25,6 +26,8 @@ const userSchema = new Schema({
   city: String,
   avatar: String,
   passwordHash: String,
+  // Firebase Auth UID. Sparse so older/local-only accounts without it are allowed.
+  firebaseUid: { type: String, unique: true, sparse: true },
   savedAlerts: { type: [String], default: [] },
   // Bumped on password changes/resets so tokens issued before the change stop working.
   tokenVersion: { type: Number, default: 0 },

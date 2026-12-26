@@ -90,8 +90,10 @@ function Dashboard() {
 interface AdminUser { id: string; name: string; email: string; city?: string; role: 'user' | 'admin' | 'owner'; blocked?: boolean }
 
 const randomPassword = () => {
-  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  return Array.from(crypto.getRandomValues(new Uint32Array(12)), (n) => chars[n % chars.length]).join('')
+  // At least one of each kind, to satisfy the site's password rules.
+  const sets = ['abcdefghjkmnpqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '@#$%&*']
+  const r = crypto.getRandomValues(new Uint32Array(12))
+  return Array.from(r, (n, i) => sets[i % 4][n % sets[i % 4].length]).join('')
 }
 
 function Users() {
@@ -119,7 +121,7 @@ function Users() {
           <input className="input" placeholder="Name" aria-label="Name" value={form.name} onChange={(e) => set('name', e.target.value)} required />
           <input className="input" type="email" placeholder="Login email (username)" aria-label="Login email" autoComplete="off" value={form.email} onChange={(e) => set('email', e.target.value)} required />
           <div className="flex gap-2">
-            <input className="input" placeholder="Password (8+)" aria-label="Password" autoComplete="off" minLength={8} value={form.password} onChange={(e) => set('password', e.target.value)} required />
+            <input className="input" placeholder="Password" aria-label="Password" autoComplete="off" minLength={8} value={form.password} onChange={(e) => set('password', e.target.value)} required />
             <button type="button" className={small} onClick={() => set('password', randomPassword())}>Generate</button>
           </div>
           <select className="input" aria-label="Role" value={form.role} onChange={(e) => set('role', e.target.value)}>

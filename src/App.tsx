@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import Navbar from './components/Navbar'
-import { FlaskConical } from 'lucide-react'
 import Footer from './components/Footer'
 import CartDrawer from './components/CartDrawer'
 import ChatWidget from './components/ChatWidget'
@@ -25,7 +24,7 @@ import TempPassword from './pages/TempPassword'
 
 function Shell() {
   const { route, go, replace } = useRoute()
-  const { user, isTesting } = useAuth()
+  const { user } = useAuth()
   const isAdmin = user?.role === 'admin' || user?.role === 'owner'
   // The entry view ("/", "/home", "/addpet" or auth paths) is the Add Pet tab for signed-in users.
   const shellRoute: Route = route === 'home' || route === 'login' || route === 'register' || (route === 'admin' && !isAdmin) ? 'addpet' : route
@@ -54,13 +53,6 @@ function Shell() {
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar route={shellRoute} onNavigate={go} />
-      {isTesting && (
-        <div className="border-b border-amber-200 bg-amber-50 text-amber-800" role="status">
-          <p className="container-x flex items-center justify-center gap-2 py-2 text-center text-xs font-semibold sm:text-sm">
-            <FlaskConical className="h-4 w-4 shrink-0" /> Testing mode — changes you make are saved only in this browser.
-          </p>
-        </div>
-      )}
       <main key={shellRoute} className="flex-1 animate-fade-in">{pages[shellRoute]}</main>
       <Footer onNavigate={go} />
       <CartDrawer />
@@ -96,7 +88,8 @@ function PublicShell() {
           : <Auth key={isLogin ? 'login' : 'signup'} initialMode={isLogin ? 'login' : 'signup'} />}
       </main>
       <Footer onNavigate={go} />
-      <ChatWidget />
+      {/* Hide the floating Ask Petnexa button on Login/Register (all Auth pages). */}
+      {isPublic && <ChatWidget />}
     </div>
   )
 }

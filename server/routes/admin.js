@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import { Alert, PasswordResetOtp, Pet, Post, Product, User, Vaccine } from '../models.js'
 import { requireAdmin, requireAuth, requireOwner } from '../middleware.js'
 import { roleOf } from '../roles.js'
+import { validatePassword } from '../passwordRules.js'
 import { toClient } from '../serialize.js'
 
 const r = Router()
@@ -10,7 +11,6 @@ r.use(requireAuth, requireAdmin)
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
-const validPassword = (p) => typeof p === 'string' && p.length >= 8 && p.length <= 200
 const today = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10) // India date
 
 r.get('/stats', async (_req, res) => {
@@ -35,7 +35,7 @@ r.post('/users', requireOwner, async (req, res) => {
   const email = text(req.body?.email, 200).toLowerCase()
   const { password, role } = req.body ?? {}
   if (!name || !EMAIL_RE.test(email)) return res.status(400).json({ error: 'Enter a name and a valid email.' })
-  if (!validPassword(password)) return res.status(400).json({ error: 'Password needs at least 8 characters.' })
+  if (validatePassword(password)) return res.status(400).json({ error: validatePassword(password) })
   if (await User.exists({ email })) {
     return res.status(409).json({ error: 'This email already has an account. Change its role in the list.' })
   }
@@ -60,7 +60,7 @@ r.patch('/users/:id', async (req, res) => {
   if (role === 'admin' || role === 'user') user.role = role
   if (typeof blocked === 'boolean') user.blocked = blocked
   if (password !== undefined) {
-    if (!validPassword(password)) return res.status(400).json({ error: 'Password needs at least 8 characters.' })
+    if (validatePassword(password)) return res.status(400).json({ error: validatePassword(password) })
     user.passwordHash = await bcrypt.hash(password, 10)
     user.mustChangePassword = true
     user.tokenVersion = (user.tokenVersion ?? 0) + 1
