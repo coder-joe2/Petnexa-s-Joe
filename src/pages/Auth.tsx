@@ -16,7 +16,7 @@ type Errors = Record<string, string>
 const empty = { name: '', email: '', phone: '', city: '', password: '', confirm: '', petName: '', petType: 'Dog' as PetType }
 
 export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) {
-  const { login, signup, loginTestMode } = useAuth()
+  const { login, signup, loginWithGoogle, loginTestMode } = useAuth()
   const [mode, setMode] = useState<Mode>(initialMode)
   const [form, setForm] = useState(empty)
   const [errors, setErrors] = useState<Errors>({})
@@ -24,6 +24,7 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
   const [testBusy, setTestBusy] = useState(false)
+  const [googleBusy, setGoogleBusy] = useState(false)
   const [forgotOpen, setForgotOpen] = useState(false)
 
   const set = (key: keyof typeof empty, value: string) => {
@@ -67,11 +68,26 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
   }
 
   const enterTestingMode = async () => {
-    if (busy || testBusy) return
+    if (busy || testBusy || googleBusy) return
     setFormError('')
     setTestBusy(true)
     const err = await loginTestMode()
     setTestBusy(false)
+    if (err) setFormError(err)
+  }
+
+  const continueWithGoogle = async () => {
+    if (busy || testBusy || googleBusy) return
+    setFormError('')
+    setGoogleBusy(true)
+    // On the sign-up tab, pass the optional profile fields so a brand-new Google
+    // account gets them straight away; existing accounts keep their saved profile.
+    const err = await loginWithGoogle(
+      mode === 'signup'
+        ? { name: form.name, phone: form.phone, city: form.city, petName: form.petName, petType: form.petType }
+        : undefined,
+    )
+    setGoogleBusy(false)
     if (err) setFormError(err)
   }
 
@@ -195,20 +211,39 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
 
             {formError && <p className="animate-fade-in rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700" role="alert">{formError}</p>}
 
-            <button type="submit" disabled={busy || testBusy} className="btn-primary w-full py-3">
+            <button type="submit" disabled={busy || testBusy || googleBusy} className="btn-primary w-full py-3">
               {busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}
             </button>
             {mode === 'login' && (
               <button
                 type="button"
                 onClick={() => { setFormError(''); setForgotOpen(true) }}
-                disabled={busy || testBusy}
+                disabled={busy || testBusy || googleBusy}
                 className="justify-self-center text-sm font-semibold text-brand-600 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Forgot Password?
               </button>
             )}
           </form>
+
+          <div className="my-6 flex items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-ink-400">
+            <span className="h-px flex-1 bg-ink-100" /> or <span className="h-px flex-1 bg-ink-100" />
+          </div>
+
+          <button
+            type="button"
+            onClick={continueWithGoogle}
+            disabled={busy || testBusy || googleBusy}
+            className="btn-ghost w-full justify-center py-3"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+              <path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.4-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.51h3.24c1.9-1.75 2.98-4.32 2.98-7.36Z" />
+              <path fill="#34A853" d="M12 22c2.7 0 4.97-.9 6.62-2.43l-3.24-2.5c-.9.6-2.05.96-3.38.96-2.6 0-4.8-1.76-5.6-4.12H3.05v2.59A10 10 0 0 0 12 22Z" />
+              <path fill="#FBBC05" d="M6.4 13.91a6 6 0 0 1 0-3.82V7.5H3.05a10 10 0 0 0 0 9l3.35-2.59Z" />
+              <path fill="#EA4335" d="M12 5.96c1.47 0 2.79.5 3.83 1.5l2.87-2.87C16.96 2.98 14.7 2 12 2a10 10 0 0 0-8.95 5.5l3.35 2.59C7.2 7.73 9.4 5.96 12 5.96Z" />
+            </svg>
+            {googleBusy ? 'Opening Google…' : 'Continue with Google'}
+          </button>
 
           <div className="my-6 flex items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-ink-400">
             <span className="h-px flex-1 bg-ink-100" /> or <span className="h-px flex-1 bg-ink-100" />
@@ -226,7 +261,7 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
                 </p>
               </div>
             </div>
-            <button type="button" onClick={enterTestingMode} disabled={busy || testBusy} className="btn-primary mt-4 w-full justify-center py-2.5">
+            <button type="button" onClick={enterTestingMode} disabled={busy || testBusy || googleBusy} className="btn-primary mt-4 w-full justify-center py-2.5">
               <FlaskConical className="h-4 w-4" /> {testBusy ? 'Opening testing mode…' : 'Enter testing mode'}
             </button>
           </section>

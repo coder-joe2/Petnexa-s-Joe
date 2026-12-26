@@ -3,7 +3,8 @@
 Pet vaccination tracker with a vaccine calendar, emergency collar QR (dynamic link), pet store, AI emotion analyzer and community.
 
 - **Frontend:** React + TypeScript + Vite + Tailwind
-- **Database, Auth & Records:** [MongoDB Atlas](https://www.mongodb.com/atlas) through the Node API in `server/` (Mongoose + JWT)
+- **Authentication:** [Firebase Authentication](https://firebase.google.com/docs/auth) (Sign in with Google + Email/Password) on the website, verified by the API and linked to the MongoDB account
+- **Database & Records:** [MongoDB Atlas](https://www.mongodb.com/atlas) through the Node API in `server/` (Mongoose + JWT)
 - **Node API:** Express service that owns all database access, login/signup, and the server-only Google Gemini keys (AI features)
 
 ## Run on your computer
@@ -26,6 +27,7 @@ Copy `server/.env.example` to `server/.env` (never commit it). The database and 
 | `MONGO_HOST` | Atlas cluster host, for example `cluster0.ab1cd.mongodb.net` |
 | `MONGO_URI` | Optional full connection string that replaces the three values above |
 | `JWT_SECRET` | Optional signing secret for login tokens; if empty, one is derived from the DB password |
+| `FIREBASE_PROJECT_ID` | Firebase project used to verify Firebase ID tokens (default `petnexa-s`) |
 | `GEMINI_API_KEY_ANALYZER` | Pet video emotion analysis |
 | `GEMINI_API_KEY_CHAT` | PetNexa-only help chat |
 | `GEMINI_VIDEO_MODEL`, `GEMINI_CHAT_MODEL` | Optional model overrides (default `gemini-3.5-flash-lite`) |
@@ -57,6 +59,14 @@ npm run dev
 
 The root `.env.development` points local development at `http://localhost:4000/api`. The root `.env` holds the production API URL used by `npm run build` (`VITE_API_URL`). Never put secrets in root env files: Vite exposes them to the browser.
 
+### Firebase Authentication
+
+The website uses Firebase Authentication for **Sign in with Google** and **Email/Password**. The Firebase web config lives in `src/lib/firebase.ts` (the web config is browser-safe) and can be overridden with `VITE_FIREBASE_*` values from `.env.example`.
+
+- In Firebase Console → **Authentication → Settings → Authorized domains**, add every site host you use (for example `localhost`, `coder-joe2.github.io`, and your production domain).
+- The website sends the Firebase ID token to `POST /api/auth/firebase`; the server verifies it with `firebase-admin` (project ID only, no service-account key needed) and creates/links the MongoDB user, then returns the app's 30-day JWT.
+- Existing MongoDB accounts and the custom Gmail OTP reset / Profile Security password flows continue to work. If an in-app OTP reset changes the password, the API bcrypt hash becomes authoritative and any stale Firebase password is rejected on the next sign-in.
+
 ## Testing mode
 
 The login page has an **Enter testing mode** button. It logs in without entering any information and opens a demo account with sample pet data, starter community posts and litter alerts. While testing mode is active, every change made on the inside pages (profile, pets, vaccines, emergency tag, posts, likes, comments, alerts and saved reminders) is stored in this browser's `localStorage` under `petnexa:testing-data`, so it survives reloads and never reaches MongoDB. Normal accounts continue to save everything on the server.
@@ -67,7 +77,7 @@ Logging out leaves the local testing data in place so you can re-enter it later.
 
 | Collection | Contents |
 | --- | --- |
-| `users` | Name, email, phone, city, avatar, saved litter-alert reminders, bcrypt password hash |
+| `users` | Name, email, phone, city, avatar, saved litter-alert reminders, bcrypt password hash, linked `firebaseUid` |
 | `pets` | Owner, pet details, emergency tag info, lost flag, random `publicId` for the QR link |
 | `vaccines` | Vaccine name, due date, given date, linked to a pet |
 | `posts` | Community posts, tag, likes (`likedBy`), embedded comments |
@@ -77,7 +87,8 @@ The shopping cart still lives only in the browser.
 
 ## API overview
 
-- `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`
+- `POST /api/auth/firebase` (verifies a Firebase ID token from Google or Email/Password and links/creates the MongoDB user)
+- `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me` (login/signup remain for legacy local accounts)
 - `POST /api/auth/forgot-password`, `POST /api/auth/verify-otp`, `POST /api/auth/reset-password` (Gmail OTP reset with 10-minute expiry, rate limits, hashed single-use OTPs and auto-login)
 - `PATCH /api/auth/profile`, `POST /api/auth/change-password`, `DELETE /api/auth/account`
 
@@ -113,7 +124,8 @@ If a model name changes or is unavailable in your AI Studio project, update `GEM
 ## Go live
 
 - **API (Render or similar):** deploy the `server/` folder and set `MONGO_USERNAME`, `MONGO_PASSWORD`, `MONGO_HOST` (or `MONGO_URI`), `GEMINI_API_KEY_ANALYZER`, `GEMINI_API_KEY_CHAT`, `EMAIL_USER`, `EMAIL_PASS`, optional `JWT_SECRET`, and `FRONTEND_ORIGIN=https://your-site`. In Atlas → Network Access allow `0.0.0.0/0` so the host can connect.
-- **Website:** set `VITE_API_URL=https://your-api-host/api` in the environment used for `npm run build` (locally this is the root `.env`), run `npm run build`, and publish `dist/` (for example GitHub Pages via the included workflow).
+- **Website:** set `VITE_API_URL=https://your-api-host/api` in the environment used for `npm run build` (locally this is the root `.env`), run `npm run build`, and publish `dist/` (for example GitHub Pages via the included workflow). Add the deployed host under Firebase Console → Authentication → Settings → Authorized domains.
+- **API + Firebase:** set `FIREBASE_PROJECT_ID=petnexa-s` on the API host and redeploy the server so `/api/auth/firebase` is available.
 - **Security:** keep `server/.env`, both Gemini keys and the Gmail App Password private. Secrets shared in chat during setup should be rotated in Google AI Studio, Google Account App Passwords, and MongoDB Atlas before a public launch.
 
 ## Structure
@@ -126,6 +138,7 @@ server/
   models.js                 User, Pet, Vaccine, Post, Alert schemas
   seed.js                   starter posts and alerts for an empty database
   middleware.js             JWT sign/verify (requireAuth)
+  firebase.js               verifies Firebase ID tokens with the project ID
   gemini.js                 Gemini calls, video analysis schema + prompts, chat prompt
   email.js                  reusable Gmail SMTP sendEmail utility (Nodemailer)
   scripts/testEmail.js      quick SMTP test script (`npm run test:email`)
@@ -133,6 +146,7 @@ server/
   loadEnv.js                always reads server/.env
 src/
   lib/api.ts                fetch helpers (Bearer token, JSON + multipart) and testing-mode switch
+  lib/firebase.ts           Firebase app config + Auth instance (Google / Email+Password)
   lib/testingMode.ts        browser-only testing account + localStorage database adapter
   lib/publicPets.ts         public QR pet lookup
   context/                  Auth, Pet (pets + vaccines), Cart, Toast

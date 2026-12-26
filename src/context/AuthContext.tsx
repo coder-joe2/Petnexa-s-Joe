@@ -1,9 +1,25 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  EmailAuthProvider,
+  createUserWithEmailAndPassword,
+  deleteUser as deleteFirebaseUser,
+  getRedirectResult,
+  reauthenticateWithCredential,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  updatePassword,
+  updateProfile as updateFirebaseProfile,
+  type User as FirebaseUser,
+} from 'firebase/auth'
 import type { PetType, User } from '../types'
-import { api, errorText, getToken, setToken } from '../lib/api'
+import { ApiError, api, errorText, getToken, setToken } from '../lib/api'
 import { TEST_TOKEN } from '../lib/testingMode'
 import { clearCachedAccount, readCachedUser, writeCachedUser } from '../lib/cache'
 import { resetSessionSync, seedSession, startSessionSync } from '../lib/sessionSync'
+import { firebaseAuth, googleProvider } from '../lib/firebase'
+import { PASSWORD_RULES_ERROR } from '../lib/password'
 import { replaceRouteUrl } from '../hooks/useRoute'
 import { useToast } from './ToastContext'
 
@@ -19,6 +35,14 @@ export interface SignupInput {
 
 type EditableProfile = Partial<Pick<User, 'name' | 'phone' | 'city' | 'avatar' | 'savedAlerts'>>
 
+export interface GoogleProfileHint {
+  name?: string
+  phone?: string
+  city?: string
+  petName?: string
+  petType?: PetType
+}
+
 interface AuthContextValue {
   user: User | null
   /** True while we check a saved login with the server on first load. */
@@ -26,6 +50,8 @@ interface AuthContextValue {
   /** Each of these returns an error message, or null when it worked. */
   signup: (input: SignupInput) => Promise<string | null>
   login: (email: string, password: string) => Promise<string | null>
+  /** Opens Google sign-in via Firebase Authentication. */
+  loginWithGoogle: (profile?: GoogleProfileHint) => Promise<string | null>
   /** Logs in instantly to a browser-only testing account; its data never leaves this device. */
   loginTestMode: () => Promise<string | null>
   /** Sends a 6-digit password reset OTP to an existing account. */
@@ -40,6 +66,46 @@ interface AuthContextValue {
   updateProfile: (patch: EditableProfile) => void
   logout: () => void
   deleteAccount: () => void
+}
+
+const firebaseErrorCode = (e: unknown) =>
+  typeof e === 'object' && e !== null && 'code' in e ? String((e as { code?: unknown }).code ?? '') : ''
+
+function firebaseErrorText(e: unknown) {
+  const code = firebaseErrorCode(e)
+  if (code.includes('api-key-not-valid')) {
+    return 'Firebase Authentication is not configured correctly: the web API key is invalid. Check src/lib/firebase.ts or VITE_FIREBASE_API_KEY.'
+  }
+  if (code === 'auth/configuration-not-found') {
+    return 'Firebase Authentication is not set up for this project. Enable Google and Email/Password providers in Firebase Console.'
+  }
+  switch (code) {
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Log in instead.'
+    case 'auth/invalid-email':
+      return 'Enter a valid email address.'
+    case 'auth/weak-password':
+      return PASSWORD_RULES_ERROR
+    case 'auth/user-disabled':
+      return 'This account has been disabled.'
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Please try again in a few minutes.'
+    case 'auth/network-request-failed':
+      return 'Cannot reach Firebase. Check your internet and try again.'
+    case 'auth/operation-not-allowed':
+      return 'This sign-in method is not enabled in Firebase Authentication.'
+    case 'auth/account-exists-with-different-credential':
+      return 'An account with this email already exists using another sign-in method. Try logging in with email and password.'
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the Google sign-in popup. Please allow popups and try again.'
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Google sign-in was cancelled.'
+    case 'auth/unauthorized-domain':
+      return 'This website is not authorized in Firebase Authentication. Add it in Firebase Console > Authentication > Settings > Authorized domains.'
+    default:
+      return e instanceof Error ? e.message : 'Something went wrong. Please try again.'
+  }
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -90,6 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setToken(null)
           writeCachedUser(null)
           setUser(null)
+          void signOut(firebaseAuth).catch(() => {})
         } else if (!readCachedUser()) {
           // No cached profile to fall back to. Stop the spinner so the user gets a
           // clear error instead of waiting forever when the API is waking up.
@@ -106,7 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const startSession = (res: AuthResponse, nextRoute: 'addpet') => {
+  const startSession = useCallback((res: AuthResponse, nextRoute: 'addpet') => {
     setToken(res.token)
     seedSession(res.token, res.user)
     writeCachedUser(res.user)
@@ -117,10 +184,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // notify the mounted router so it opens Add Pet immediately.
     window.dispatchEvent(new PopStateEvent('popstate'))
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
-  }
+  }, [])
+
+  const exchangeFirebase = useCallback(async (fbUser: FirebaseUser, extra: Record<string, unknown> = {}) => {
+    const idToken = await fbUser.getIdToken()
+    return api<AuthResponse>('/auth/firebase', 'POST', { idToken, ...extra })
+  }, [])
+
+  // Completes the Google redirect flow when popups are blocked and the page reloads.
+  useEffect(() => {
+    let cancelled = false
+    getRedirectResult(firebaseAuth)
+      .then(async (result) => {
+        if (cancelled || !result?.user) return
+        setLoading(true)
+        try {
+          const res = await exchangeFirebase(result.user)
+          if (!cancelled) startSession(res, 'addpet')
+        } catch (e) {
+          if (!cancelled) {
+            await signOut(firebaseAuth).catch(() => {})
+            toast(errorText(e), 'error')
+          }
+        } finally {
+          if (!cancelled) setLoading(false)
+        }
+      })
+      .catch((e) => {
+        if (!cancelled) toast(firebaseErrorText(e), 'error')
+      })
+    return () => { cancelled = true }
+  }, [exchangeFirebase, startSession, toast])
 
   const loginTestMode = useCallback(async () => {
     try {
+      await signOut(firebaseAuth).catch(() => {})
       setToken(TEST_TOKEN)
       // With the testing token saved, api() routes this call to localStorage.
       const testUser = await api<User>('/auth/me')
@@ -141,22 +239,107 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signup = useCallback(async (input: SignupInput) => {
+    const cleanEmail = input.email.trim().toLowerCase()
+    let fbUser: FirebaseUser | null = null
     try {
-      startSession(await api<AuthResponse>('/auth/signup', 'POST', input), 'addpet')
+      const credential = await createUserWithEmailAndPassword(firebaseAuth, cleanEmail, input.password)
+      fbUser = credential.user
+      await updateFirebaseProfile(fbUser, { displayName: input.name.trim() }).catch(() => {})
+      const res = await exchangeFirebase(fbUser, {
+        password: input.password,
+        signUp: true,
+        name: input.name,
+        phone: input.phone,
+        city: input.city,
+        petName: input.petName,
+        petType: input.petType,
+      })
+      startSession(res, 'addpet')
       return null
     } catch (e) {
-      return errorText(e)
+      if (fbUser) {
+        // A rejected signup (for example an existing local account) must not leave a
+        // duplicate Firebase email/password account behind.
+        if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
+          await deleteFirebaseUser(fbUser).catch(() => {})
+        }
+        await signOut(firebaseAuth).catch(() => {})
+        return e instanceof ApiError ? errorText(e) : firebaseErrorText(e)
+      }
+      return firebaseErrorText(e)
     }
-  }, [])
+  }, [exchangeFirebase, startSession])
 
   const login = useCallback(async (email: string, password: string) => {
+    const cleanEmail = email.trim().toLowerCase()
     try {
-      startSession(await api<AuthResponse>('/auth/login', 'POST', { email, password }), 'addpet')
+      // Firebase Email/Password is the primary login for new accounts.
+      const credential = await signInWithEmailAndPassword(firebaseAuth, cleanEmail, password)
+      try {
+        const res = await exchangeFirebase(credential.user, { password })
+        startSession(res, 'addpet')
+        return null
+      } catch (e) {
+        // The API rejects a stale Firebase password after an in-app OTP reset, so never
+        // fall back using that same rejected password.
+        await signOut(firebaseAuth).catch(() => {})
+        return errorText(e)
+      }
+    } catch (e) {
+      const code = firebaseErrorCode(e)
+      if (code === 'auth/invalid-email') return 'Enter a valid email address.'
+      if (code === 'auth/too-many-requests') return firebaseErrorText(e)
+
+      // Fallback for older local MongoDB accounts and for passwords changed through the
+      // custom OTP reset flow (which updates the API's bcrypt hash).
+      try {
+        const res = await api<AuthResponse>('/auth/login', 'POST', { email: cleanEmail, password })
+        await signOut(firebaseAuth).catch(() => {})
+        startSession(res, 'addpet')
+        return null
+      } catch (apiErr) {
+        return errorText(apiErr)
+      }
+    }
+  }, [exchangeFirebase, startSession])
+
+  const finishGoogleSignIn = useCallback(async (fbUser: FirebaseUser, hint?: GoogleProfileHint) => {
+    try {
+      const extra: Record<string, unknown> = {}
+      if (hint?.name?.trim()) extra.name = hint.name.trim()
+      if (hint?.phone?.trim()) extra.phone = hint.phone.trim()
+      if (hint?.city?.trim()) extra.city = hint.city.trim()
+      if (hint?.petName?.trim()) extra.petName = hint.petName.trim()
+      if (hint?.petType) extra.petType = hint.petType
+      const res = await exchangeFirebase(fbUser, extra)
+      startSession(res, 'addpet')
       return null
     } catch (e) {
+      await signOut(firebaseAuth).catch(() => {})
       return errorText(e)
     }
-  }, [])
+  }, [exchangeFirebase, startSession])
+
+  const loginWithGoogle = useCallback(async (hint?: GoogleProfileHint) => {
+    try {
+      const credential = await signInWithPopup(firebaseAuth, googleProvider)
+      return finishGoogleSignIn(credential.user, hint)
+    } catch (e) {
+      const code = firebaseErrorCode(e)
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        try {
+          await signInWithRedirect(firebaseAuth, googleProvider)
+          return null
+        } catch (redirectErr) {
+          return firebaseErrorText(redirectErr)
+        }
+      }
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return firebaseErrorText(e)
+      }
+      return firebaseErrorText(e)
+    }
+  }, [finishGoogleSignIn])
 
   const requestPasswordReset = useCallback(async (email: string) => {
     try {
@@ -178,12 +361,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const resetPassword = useCallback(async (email: string, otp: string, password: string) => {
     try {
-      startSession(await api<AuthResponse>('/auth/reset-password', 'POST', { email, otp, password }), 'addpet')
+      const res = await api<AuthResponse>('/auth/reset-password', 'POST', { email, otp, password })
+      // The custom OTP reset changes the API password; sign out any stale Firebase session.
+      await signOut(firebaseAuth).catch(() => {})
+      startSession(res, 'addpet')
       return null
     } catch (e) {
       return errorText(e)
     }
-  }, [])
+  }, [startSession])
 
   const updateProfile = useCallback(
     (patch: EditableProfile) => {
@@ -209,6 +395,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const changePassword = useCallback(async (current: string, next: string) => {
+    const testing = getToken() === TEST_TOKEN
     try {
       const res = await api<{ ok: boolean; token?: string }>('/auth/change-password', 'POST', { current, next })
       if (res?.token) {
@@ -216,13 +403,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setToken(res.token)
         resetSessionSync()
       }
+      if (!testing) {
+        // Best-effort sync with Firebase Email/Password. If Firebase is out of sync (for
+        // example after an OTP reset), the API bcrypt hash remains authoritative and
+        // /api/auth/firebase rejects stale Firebase passwords on the next login.
+        const fbUser = firebaseAuth.currentUser
+        const fbEmail = fbUser?.email ?? user?.email
+        if (fbUser && fbEmail) {
+          try {
+            await reauthenticateWithCredential(fbUser, EmailAuthProvider.credential(fbEmail, current))
+            await updatePassword(fbUser, next)
+          } catch {
+            /* keep the successful API password change */
+          }
+        }
+      }
       return null
     } catch (e) {
       return errorText(e)
     }
-  }, [])
+  }, [user])
 
   const logout = useCallback(() => {
+    void signOut(firebaseAuth).catch(() => {})
     setToken(null)
     resetSessionSync()
     writeCachedUser(null)
@@ -236,6 +439,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user) return
     api('/auth/account', 'DELETE')
       .then(() => {
+        const fbUser = firebaseAuth.currentUser
+        if (fbUser) {
+          void deleteFirebaseUser(fbUser)
+            .catch(() => {})
+            .finally(() => { void signOut(firebaseAuth).catch(() => {}) })
+        }
         try { localStorage.removeItem(`petnexa:cart:${user.id}`) } catch { /* ignore */ }
         clearCachedAccount(user.id)
         logout()
@@ -246,11 +455,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isTesting = user !== null && getToken() === TEST_TOKEN
   const value = useMemo(
     () => ({
-      user, loading, signup, login, loginTestMode, requestPasswordReset, verifyResetOtp, resetPassword,
+      user, loading, signup, login, loginWithGoogle, loginTestMode, requestPasswordReset, verifyResetOtp, resetPassword,
       isTesting, changePassword, updateProfile, logout, deleteAccount,
     }),
     [
-      user, loading, signup, login, loginTestMode, requestPasswordReset, verifyResetOtp, resetPassword,
+      user, loading, signup, login, loginWithGoogle, loginTestMode, requestPasswordReset, verifyResetOtp, resetPassword,
       isTesting, changePassword, updateProfile, logout, deleteAccount,
     ],
   )
