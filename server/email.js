@@ -1,18 +1,28 @@
-// Reusable Gmail SMTP email utility.
-// Credentials are read from server/.env only and never sent to the browser.
+// Reusable email utility: uses Resend HTTP API (port 443) when RESEND_API_KEY is set,
+// or falls back to Gmail SMTP via nodemailer for local development.
+// Credentials are read from environment variables only and never sent to the browser.
 import './loadEnv.js'
 import nodemailer from 'nodemailer'
 
+const RESEND_API_URL = 'https://api.resend.com/emails'
+const DEFAULT_RESEND_FROM = 'PetNexa <onboarding@resend.dev>'
 const SMTP_HOST = 'smtp.gmail.com'
 const SMTP_PORT = 465
 const DEFAULT_FROM_NAME = 'PetNexa'
+
+function getResendConfig() {
+  const apiKey = (process.env.RESEND_API_KEY ?? '').trim()
+  if (!apiKey) return null
+  const from = (process.env.RESEND_FROM ?? '').trim() || DEFAULT_RESEND_FROM
+  return { apiKey, from }
+}
 
 function requireEmailConfig() {
   const user = (process.env.EMAIL_USER ?? '').trim()
   // Google displays App Passwords with spaces; strip them so both forms work.
   const pass = (process.env.EMAIL_PASS ?? '').replace(/\s+/g, '')
   if (!user || !pass) {
-    throw new Error('Email service is not configured. Set EMAIL_USER and EMAIL_PASS in server/.env.')
+    throw new Error('Email service is not configured. Set RESEND_API_KEY or EMAIL_USER/EMAIL_PASS.')
   }
   return { user, pass }
 }
@@ -30,13 +40,38 @@ function createTransporter() {
   })
 }
 
+async function sendViaResend({ apiKey, from }, to, subject, text, html) {
+  const res = await fetch(RESEND_API_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from,
+      to: [to],
+      subject,
+      text: typeof text === 'string' ? text : '',
+      ...(typeof html === 'string' && html ? { html } : {}),
+    }),
+    signal: AbortSignal.timeout(15000),
+  })
+
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(data?.message || `Resend API failed with status ${res.status}`)
+  }
+  console.log(`Email sent via Resend to ${to} (id: ${data?.id ?? 'unknown'})`)
+  return data
+}
+
 /**
- * Sends an email through Gmail SMTP.
+ * Sends an email via Resend HTTP API (if configured) or Gmail SMTP.
  * @param {string} to Recipient email address.
  * @param {string} subject Email subject.
  * @param {string} text Plain-text body.
  * @param {string} [html] Optional HTML body.
- * @returns {Promise<import('nodemailer').SentMessageInfo>} Nodemailer send result.
+ * @returns {Promise<unknown>} Send result.
  */
 export async function sendEmail(to, subject, text, html) {
   const recipient = typeof to === 'string' ? to.trim() : ''
@@ -52,6 +87,11 @@ export async function sendEmail(to, subject, text, html) {
   }
 
   try {
+    const resendConfig = getResendConfig()
+    if (resendConfig) {
+      return await sendViaResend(resendConfig, recipient, cleanSubject, text, html)
+    }
+
     const { user } = requireEmailConfig()
     const transporter = createTransporter()
     const info = await transporter.sendMail({
@@ -70,16 +110,20 @@ export async function sendEmail(to, subject, text, html) {
 }
 
 /**
- * Verifies Gmail SMTP authentication/connectivity without sending a message.
+ * Verifies email configuration/connectivity without sending a message.
  */
 export async function verifyEmailConnection() {
   try {
+    if (getResendConfig()) {
+      console.log('Resend API key configured.')
+      return true
+    }
     const transporter = createTransporter()
     await transporter.verify()
     console.log('Gmail SMTP connection verified successfully.')
     return true
   } catch (err) {
-    console.error('Gmail SMTP verification failed:', err?.message ?? err)
+    console.error('Email verification failed:', err?.message ?? err)
     throw err
   }
 }

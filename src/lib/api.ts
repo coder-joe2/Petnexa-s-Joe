@@ -4,7 +4,7 @@ import { TEST_TOKEN, localApiRequest } from './testingMode'
 
 const BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:4000/api').replace(/\/+$/, '')
 const TOKEN_KEY = 'petnexa:token'
-const REQUEST_TIMEOUT_MS = 8000
+const REQUEST_TIMEOUT_MS = 20000
 
 export class ApiError extends Error {
   status: number
