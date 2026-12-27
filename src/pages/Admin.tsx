@@ -315,7 +315,10 @@ function Community() {
 }
 
 export default function Admin() {
+  const { user } = useAuth()
   const [tab, setTab] = useState<Tab>('Dashboard')
+  const isAdmin = user?.role === 'admin' || user?.role === 'owner'
+  if (!isAdmin) return null
   const views: Record<Tab, JSX.Element> = {
     Dashboard: <Dashboard />, Users: <Users />, Pets: <Pets />, Vaccines: <Vaccines />, Store: <StoreAdmin />, Community: <Community />,
   }

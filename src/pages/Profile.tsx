@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { LayoutDashboard, LogOut, ShieldCheck, User, UserCog, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, LogOut, Shield, ShieldCheck, User, UserCog, type LucideIcon } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import UserAvatar from '../components/UserAvatar'
 import { useAuth } from '../context/AuthContext'
@@ -90,6 +90,7 @@ export default function Profile({ onNavigate }: { onNavigate: (r: Route) => void
   }, [tab, user])
 
   if (!user) return null
+  const isAdmin = user.role === 'admin' || user.role === 'owner'
 
   const selectTab = (next: Tab) => {
     setTab(next)
@@ -125,21 +126,36 @@ export default function Profile({ onNavigate }: { onNavigate: (r: Route) => void
             </button>
           </div>
 
-          <nav className="mt-4 grid grid-cols-3 gap-1 border-t border-ink-100 pt-4 lg:grid-cols-1 lg:gap-1.5" aria-label="Profile sections">
+          <nav
+            className={`mt-4 grid gap-1 border-t border-ink-100 pt-4 lg:grid-cols-1 lg:gap-1.5 ${
+              isAdmin ? 'grid-cols-4' : 'grid-cols-3'
+            }`}
+            aria-label="Profile sections"
+          >
             {TABS.map(({ key, label, icon: Icon }) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => selectTab(key)}
                 aria-current={tab === key ? 'page' : undefined}
-                className={`flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-2.5 text-xs font-semibold transition sm:gap-2 sm:text-sm lg:justify-start lg:gap-2.5 lg:px-3.5 ${
-                  tab === key ? 'bg-ink-900 text-white shadow-sm' : 'text-ink-700 hover:bg-ink-50'
-                }`}
+                className={`flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl py-2.5 font-semibold transition sm:gap-2 sm:text-sm lg:justify-start lg:gap-2.5 lg:px-3.5 ${
+                  isAdmin ? 'px-1 text-[10px] min-[360px]:px-2 min-[360px]:text-[11px] min-[390px]:text-xs' : 'px-2 text-xs'
+                } ${tab === key ? 'bg-ink-900 text-white shadow-sm' : 'text-ink-700 hover:bg-ink-50'}`}
               >
                 <Icon className="hidden h-4 w-4 shrink-0 sm:block" />
                 <span className="truncate">{label}</span>
               </button>
             ))}
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => onNavigate('admin')}
+                className="flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-1 py-2.5 text-[10px] font-semibold text-ink-700 transition hover:bg-ink-50 min-[360px]:px-2 min-[360px]:text-[11px] min-[390px]:text-xs sm:gap-2 sm:text-sm lg:justify-start lg:gap-2.5 lg:px-3.5"
+              >
+                <Shield className="hidden h-4 w-4 shrink-0 sm:block" />
+                <span className="truncate">Admin</span>
+              </button>
+            )}
           </nav>
         </aside>
 
