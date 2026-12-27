@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { LayoutDashboard, LogOut, Shield, ShieldCheck, User, UserCog, type LucideIcon } from 'lucide-react'
-import PageHeader from '../components/PageHeader'
+import { LayoutDashboard, LogOut, Shield, ShieldCheck, User, type LucideIcon } from 'lucide-react'
 import UserAvatar from '../components/UserAvatar'
 import { useAuth } from '../context/AuthContext'
 import type { Route } from '../hooks/useRoute'
@@ -104,8 +103,6 @@ export default function Profile({ onNavigate }: { onNavigate: (r: Route) => void
 
   return (
     <div className="container-x pb-24 pt-6 sm:pt-10 lg:pb-0">
-      <PageHeader icon={UserCog} title="Owner profile" subtitle="Manage your details and your account settings." />
-
       <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6">
         <aside className="card animate-fade-up p-4 lg:sticky lg:top-24 lg:self-start">
           <div className="flex items-center gap-3 lg:flex-col lg:items-stretch">

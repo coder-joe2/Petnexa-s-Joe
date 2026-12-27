@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Baby, Bell, BellRing, Heart, MapPin, MessageCircle, Plus, Send, ShoppingBag, Users, type LucideIcon } from 'lucide-react'
-import PageHeader from '../components/PageHeader'
+import { Baby, Bell, BellRing, Heart, MapPin, MessageCircle, Plus, Send, ShoppingBag, type LucideIcon } from 'lucide-react'
 import Modal from '../components/Modal'
 import Field from '../components/Field'
 import PetAvatar from '../components/PetAvatar'
@@ -26,9 +25,6 @@ export default function Community() {
 
   return (
     <div className="container-x py-10">
-      {tab !== 'store' && (
-        <PageHeader icon={Users} title="Community" subtitle="Share stories, ask questions and see newborn litter alerts from other pet parents." />
-      )}
       <div className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 sm:pb-0" role="tablist" aria-label="Community sections">
         {SECTIONS.map(({ key, label, icon: Icon }) => (
           <button

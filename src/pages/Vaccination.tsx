@@ -1,6 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { CalendarClock, CalendarDays, Check, PawPrint, Plus, Stethoscope, Syringe, Trash2, Wifi, WifiOff, X } from 'lucide-react'
-import PageHeader from '../components/PageHeader'
+import { ArrowLeft, CalendarClock, CalendarDays, Check, ClipboardList, PawPrint, Plus, Stethoscope, Syringe, Trash2, Wifi, WifiOff, X } from 'lucide-react'
 import PetPicker from '../components/PetPicker'
 import EmptyState from '../components/EmptyState'
 import Modal from '../components/Modal'
@@ -11,7 +10,6 @@ import { usePets } from '../context/PetContext'
 import { useToast } from '../context/ToastContext'
 import { useOnline } from '../hooks/useOnline'
 import type { Route } from '../hooks/useRoute'
-import { VACCINE_SUGGESTIONS } from '../data'
 import { daysUntil, formatDate, todayISO, vaccineStatus, type VaccineStatus } from '../lib/utils'
 
 const BADGE: Record<VaccineStatus, { label: (d: number) => string; cls: string }> = {
@@ -27,6 +25,7 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
   const online = useOnline()
   const calendarRef = useRef<HTMLDivElement>(null)
   const [petId, setPetId] = useState(pets[0]?.id ?? '')
+  const [view, setView] = useState<'tracker' | 'records'>('tracker')
   const [editingPet, setEditingPet] = useState(false)
   const [pickingDate, setPickingDate] = useState(false)
   const [promptDate, setPromptDate] = useState<string | null>(null)
@@ -37,7 +36,6 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
   if (!pet) {
     return (
       <div className="container-x py-10">
-        <PageHeader icon={Syringe} title="Vaccination tracker" subtitle="Keep every shot on record and never miss a booster." />
         <EmptyState icon={PawPrint} title="Add a pet first" text="Vaccination records are kept for each pet. Add your first pet from the Add Pet tab." action={<button className="btn-primary" onClick={() => onNavigate('addpet')}>Add a pet</button>} />
       </div>
     )
@@ -45,10 +43,16 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
 
   const records = vaccines.filter((v) => v.petId === pet.id).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
   const done = records.filter((r) => r.givenDate).length
-  const overdue = records.filter((r) => vaccineStatus(r) === 'overdue').length
-  const soon = records.filter((r) => vaccineStatus(r) === 'soon').length
   const pct = records.length ? Math.round((done / records.length) * 100) : 0
   const circ = 2 * Math.PI * 42
+
+  const changePet = (id: string) => {
+    setPetId(id)
+    setEditingPet(false)
+    setPickingDate(false)
+    setPromptDate(null)
+    setPendingName('')
+  }
 
   const startAdd = (name = '') => {
     setPendingName(name)
@@ -71,104 +75,56 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
     setPromptDate(date)
   }
 
+  const openRecords = () => {
+    setPickingDate(false)
+    setPromptDate(null)
+    setPendingName('')
+    setView('records')
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+  }
+
+  const openTracker = () => {
+    setView('tracker')
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+  }
+
+  const addFromRecords = () => {
+    setView('tracker')
+    startAdd()
+  }
+
+  const statusChip = (
+    <span className={`chip ${online ? 'bg-leaf-100 text-leaf-600' : 'bg-amber-100 text-amber-700'}`}>
+      {online ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
+      {online ? 'Online · saved to your account' : 'Offline · reconnect to save changes'}
+    </span>
+  )
+
   return (
     <div className="container-x py-10">
-      <PageHeader
-        icon={Syringe}
-        title="Vaccination tracker"
-        subtitle="Keep every shot on record and never miss a booster."
-        action={<button className="btn-primary" onClick={() => startAdd()}><Plus className="h-4 w-4" /> Add Vaccination</button>}
-      />
-
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <PetPicker
-          pets={pets}
-          value={pet.id}
-          onChange={(id) => {
-            setPetId(id)
-            setEditingPet(false)
-            setPickingDate(false)
-            setPromptDate(null)
-            setPendingName('')
-          }}
-          className=""
-        />
-        <span className={`chip ${online ? 'bg-leaf-100 text-leaf-600' : 'bg-amber-100 text-amber-700'}`}>
-          {online ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-          {online ? 'Online · saved to your account' : 'Offline · reconnect to save changes'}
-        </span>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
-        <aside className="contents lg:sticky lg:top-24 lg:flex lg:flex-col lg:gap-4 lg:self-start">
-          <div className="card order-1 flex animate-fade-up items-center gap-4 p-4 lg:flex-col lg:p-6 lg:text-center">
-            <div className="relative h-16 w-16 shrink-0 lg:h-28 lg:w-28">
-              <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
-                <circle cx="50" cy="50" r="42" fill="none" strokeWidth="9" className="stroke-ink-100" />
-                <circle cx="50" cy="50" r="42" fill="none" strokeWidth="9" strokeLinecap="round" className="stroke-leaf-500 transition-all duration-1000 ease-out" strokeDasharray={circ} strokeDashoffset={circ * (1 - pct / 100)} />
-              </svg>
-              <div className="absolute inset-0 grid place-items-center"><span className="font-display text-lg font-extrabold lg:text-3xl">{pct}%</span></div>
-            </div>
-            <div className="min-w-0 flex-1 lg:mt-3 lg:flex-none">
-              <p className="font-bold">{pet.name}&rsquo;s progress</p>
-              <p className="text-xs text-ink-500 lg:text-sm">{done} of {records.length} vaccines done</p>
-              <div className="mt-3 grid grid-cols-2 gap-2 text-sm lg:hidden">
-                <div className="rounded-xl bg-amber-50 px-3 py-2"><p className="font-display text-lg font-bold leading-tight text-amber-700">{soon}</p><p className="text-[11px] text-amber-700">Due soon</p></div>
-                <div className="rounded-xl bg-red-50 px-3 py-2"><p className="font-display text-lg font-bold leading-tight text-red-700">{overdue}</p><p className="text-[11px] text-red-700">Overdue</p></div>
-              </div>
-            </div>
-            <div className="mt-5 hidden w-full grid-cols-2 gap-3 text-sm lg:grid">
-              <div className="rounded-xl bg-amber-50 p-3"><p className="font-display text-xl font-bold text-amber-700">{soon}</p><p className="text-xs text-amber-700">Due soon</p></div>
-              <div className="rounded-xl bg-red-50 p-3"><p className="font-display text-xl font-bold text-red-700">{overdue}</p><p className="text-xs text-red-700">Overdue</p></div>
-            </div>
-            <div className="mt-5 hidden w-full text-left lg:block">
-              <p className="mb-2 text-xs font-semibold text-ink-500">Quick add for {pet.type.toLowerCase()}s</p>
-              <div className="flex flex-wrap gap-1.5">
-                {VACCINE_SUGGESTIONS[pet.type].map((s) => (
-                  <button key={s} onClick={() => startAdd(s)} className="rounded-full border border-ink-200 px-2.5 py-1 text-xs font-medium transition hover:border-brand-500 hover:text-brand-600">{s}</button>
-                ))}
-              </div>
-            </div>
+      {view === 'records' ? (
+        <>
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <button type="button" className="btn-ghost self-start px-3.5 py-2" onClick={openTracker}>
+              <ArrowLeft className="h-4 w-4" /> Back to tracker
+            </button>
+            <PetPicker pets={pets} value={pet.id} onChange={changePet} className="" />
           </div>
 
-          {!pet.birthDate && (
-            <div className="order-2 animate-fade-up rounded-2xl bg-sky-100 p-4 text-sky-800">
-              <p className="text-sm font-medium">Add {pet.name}&rsquo;s date of birth (edit the pet) to see due dates.</p>
-              <button className="btn-primary mt-3 w-full" onClick={() => setEditingPet(true)} aria-haspopup="dialog">
-                <CalendarDays className="h-4 w-4" /> Add Birth Date
+          <section className="grid min-w-0 gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-bold">Vaccination Records</h2>
+              <button type="button" className="btn-primary px-4 py-2" onClick={addFromRecords}>
+                <Plus className="h-4 w-4" /> Add Vaccination
               </button>
             </div>
-          )}
-
-          <p className="order-3 flex animate-fade-up items-start gap-2 rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-700">
-            <Stethoscope className="mt-0.5 h-4 w-4 shrink-0" />
-            These are general suggestions only. Please check with your vet once before any vaccine.
-          </p>
-        </aside>
-
-        <section className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
-          <div ref={calendarRef} className="order-4 grid min-w-0 scroll-mt-24 gap-4">
-            {pickingDate && (
-              <div role="status" className="flex animate-slide-down items-start gap-3 rounded-2xl border border-brand-500/30 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700">
-                <CalendarDays className="mt-0.5 h-4 w-4 shrink-0" />
-                <p className="flex-1">Select a date on the calendar to add a vaccination for {pet.name}.</p>
-                <button type="button" onClick={() => setPickingDate(false)} aria-label="Cancel adding vaccination" className="rounded-lg p-0.5 transition hover:bg-brand-100">
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            )}
-            <VaccineCalendar key={pet.id} vaccines={records} petName={pet.name} onDateClick={chooseDate} />
-          </div>
-
-          <div className="order-5 grid min-w-0 gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-bold">Vaccines logged for {pet.name}</h2>
-              {records.length > 0 && (
-                <button className="btn-ghost px-3 py-2" onClick={() => startAdd()}><Plus className="h-4 w-4" /> Add vaccine</button>
-              )}
-            </div>
             {records.length === 0 ? (
-              <EmptyState icon={CalendarClock} title={`No vaccines logged for ${pet.name}`} text="Add the shots already given and the ones coming up." action={<button className="btn-primary" onClick={() => startAdd()}>Add first vaccine</button>} />
+              <EmptyState
+                icon={CalendarClock}
+                title={`No vaccines logged for ${pet.name}`}
+                text="Add the shots already given and the ones coming up."
+                action={<button type="button" className="btn-primary" onClick={addFromRecords}>Add first vaccine</button>}
+              />
             ) : (
               <ul className="grid gap-3">
                 {records.map((r, i) => {
@@ -186,11 +142,11 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
                       <span className={`chip ${BADGE[status].cls}`}>{BADGE[status].label(days)}</span>
                       <div className="flex gap-2">
                         {!r.givenDate && (
-                          <button className="btn-ghost px-3 py-2" onClick={() => { updateVaccine(r.id, { givenDate: todayISO() }); toast(`${r.name} marked as done`) }}>
+                          <button type="button" className="btn-ghost px-3 py-2" onClick={() => { updateVaccine(r.id, { givenDate: todayISO() }); toast(`${r.name} marked as done`) }}>
                             <Check className="h-4 w-4" /> Mark done
                           </button>
                         )}
-                        <button className="rounded-xl p-2.5 text-ink-500 transition hover:bg-red-50 hover:text-red-600" aria-label={`Delete ${r.name}`} onClick={() => { removeVaccine(r.id); toast('Vaccine removed') }}>
+                        <button type="button" className="rounded-xl p-2.5 text-ink-500 transition hover:bg-red-50 hover:text-red-600" aria-label={`Delete ${r.name}`} onClick={() => { removeVaccine(r.id); toast('Vaccine removed') }}>
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
@@ -199,9 +155,72 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
                 })}
               </ul>
             )}
+          </section>
+        </>
+      ) : (
+        <>
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <PetPicker pets={pets} value={pet.id} onChange={changePet} className="" />
+            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+              {statusChip}
+              <button type="button" className="btn-primary px-4 py-2" onClick={() => startAdd()}>
+                <Plus className="h-4 w-4" /> Add Vaccination
+              </button>
+            </div>
           </div>
-        </section>
-      </div>
+
+          <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
+            <aside className="contents lg:sticky lg:top-24 lg:flex lg:flex-col lg:gap-4 lg:self-start">
+              <div className="card order-1 flex animate-fade-up items-center gap-4 p-4">
+                <div className="relative h-16 w-16 shrink-0 lg:h-20 lg:w-20" role="img" aria-label={`${pet.name}'s vaccination progress: ${pct}%`}>
+                  <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+                    <circle cx="50" cy="50" r="42" fill="none" strokeWidth="9" className="stroke-ink-100" />
+                    <circle cx="50" cy="50" r="42" fill="none" strokeWidth="9" strokeLinecap="round" className="stroke-leaf-500 transition-all duration-1000 ease-out" strokeDasharray={circ} strokeDashoffset={circ * (1 - pct / 100)} />
+                  </svg>
+                  <div className="absolute inset-0 grid place-items-center"><span className="font-display text-lg font-extrabold lg:text-2xl">{pct}%</span></div>
+                </div>
+                <button
+                  type="button"
+                  onClick={openRecords}
+                  className="btn-dark min-w-0 flex-1 px-3 py-2.5 text-[13px] leading-tight lg:px-4"
+                >
+                  <ClipboardList className="h-4 w-4 shrink-0" />
+                  <span>Vaccination Records</span>
+                </button>
+              </div>
+
+              {!pet.birthDate && (
+                <div className="order-2 animate-fade-up rounded-2xl bg-sky-100 p-4 text-sky-800">
+                  <p className="text-sm font-medium">Add {pet.name}&rsquo;s date of birth (edit the pet) to see due dates.</p>
+                  <button className="btn-primary mt-3 w-full" onClick={() => setEditingPet(true)} aria-haspopup="dialog">
+                    <CalendarDays className="h-4 w-4" /> Add Birth Date
+                  </button>
+                </div>
+              )}
+
+              <p className="order-3 flex animate-fade-up items-start gap-2 rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-700">
+                <Stethoscope className="mt-0.5 h-4 w-4 shrink-0" />
+                These are general suggestions only. Please check with your vet once before any vaccine.
+              </p>
+            </aside>
+
+            <section className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+              <div ref={calendarRef} className="order-4 grid min-w-0 scroll-mt-24 gap-4">
+                {pickingDate && (
+                  <div role="status" className="flex animate-slide-down items-start gap-3 rounded-2xl border border-brand-500/30 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700">
+                    <CalendarDays className="mt-0.5 h-4 w-4 shrink-0" />
+                    <p className="flex-1">Select a date on the calendar to add a vaccination for {pet.name}.</p>
+                    <button type="button" onClick={() => setPickingDate(false)} aria-label="Cancel adding vaccination" className="rounded-lg p-0.5 transition hover:bg-brand-100">
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+                <VaccineCalendar key={pet.id} vaccines={records} petName={pet.name} onDateClick={chooseDate} />
+              </div>
+            </section>
+          </div>
+        </>
+      )}
 
       <Modal open={promptDate !== null} onClose={closePrompt} title={`Add vaccination for ${pet.name}`}>
         {promptDate !== null && (

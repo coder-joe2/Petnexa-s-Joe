@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
-import { Copy, Download, PawPrint, QrCode, Save, Search } from 'lucide-react'
+import { Copy, Download, PawPrint, Save, Search } from 'lucide-react'
 import { QRCodeCanvas } from 'qrcode.react'
-import PageHeader from '../components/PageHeader'
 import PetPicker from '../components/PetPicker'
 import EmptyState from '../components/EmptyState'
 import Field from '../components/Field'
@@ -19,7 +18,6 @@ export default function EmergencyQR({ onNavigate }: { onNavigate: (r: Route) => 
 
   return (
     <div className="container-x py-10">
-      <PageHeader icon={QrCode} title="Emergency collar QR" subtitle="Anyone who scans this tag opens your pet's page online and sees how to reach you. Update the details anytime and the same QR shows the latest." />
       {!pet ? (
         <EmptyState icon={PawPrint} title="Add a pet first" text="The tag is made for each pet. Add your first pet from the Add Pet tab." action={<button className="btn-primary" onClick={() => onNavigate('addpet')}>Add a pet</button>} />
       ) : (
