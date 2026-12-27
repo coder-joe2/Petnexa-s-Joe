@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { AlertTriangle, Loader2, PawPrint, Send, X } from 'lucide-react'
+import { AlertTriangle, Expand, Loader2, PawPrint, Send, Shrink, X } from 'lucide-react'
 import { api, errorText } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 
@@ -21,6 +21,7 @@ const STARTERS = [
 export default function ChatWidget() {
   const { user } = useAuth()
   const [open, setOpen] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
@@ -32,7 +33,10 @@ export default function ChatWidget() {
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') {
+        setOpen(false)
+        setExpanded(false)
+      }
     }
     window.addEventListener('keydown', onKey)
     const focus = window.setTimeout(() => inputRef.current?.focus(), 80)
@@ -41,6 +45,15 @@ export default function ChatWidget() {
       window.clearTimeout(focus)
     }
   }, [open])
+
+  useEffect(() => {
+    if (!open || !expanded) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previous
+    }
+  }, [open, expanded])
 
   useEffect(() => {
     if (!open) return
@@ -109,7 +122,9 @@ export default function ChatWidget() {
           id="petnexa-chat-panel"
           role="dialog"
           aria-label="PetNexa Assistant help chat"
-          className={`fixed inset-x-3 z-40 flex min-h-0 animate-sheet flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-2xl sm:inset-x-auto sm:right-5 sm:w-[380px] ${user ? 'bottom-[10.5rem] h-[min(560px,calc(100vh-12.5rem))] lg:bottom-24 lg:h-[min(560px,calc(100vh-8rem))]' : 'bottom-[5.5rem] h-[min(560px,calc(100vh-8rem))] sm:bottom-24'}`}
+          className={expanded
+            ? 'fixed inset-0 z-50 flex min-h-0 animate-fade-in flex-col overflow-hidden bg-white shadow-2xl'
+            : `fixed inset-x-3 z-40 flex min-h-0 animate-sheet flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-2xl sm:inset-x-auto sm:right-5 sm:w-[380px] ${user ? 'bottom-[10.5rem] h-[min(560px,calc(100vh-12.5rem))] lg:bottom-24 lg:h-[min(560px,calc(100vh-8rem))]' : 'bottom-[5.5rem] h-[min(560px,calc(100vh-8rem))] sm:bottom-24'}`}
         >
           <header className="flex items-center gap-3 border-b border-ink-100 bg-white px-4 py-3.5">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-500 text-white shadow-md shadow-brand-500/25">
@@ -119,14 +134,28 @@ export default function ChatWidget() {
               <p className="truncate font-display text-base font-extrabold leading-tight">PetNexa Assistant</p>
               <p className="truncate text-[11px] text-ink-500">Answers PetNexa questions only</p>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="rounded-xl p-2 text-ink-500 transition hover:bg-ink-50 hover:text-ink-900"
-              aria-label="Close chat"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setExpanded((value) => !value)}
+                className="rounded-xl p-2 text-ink-500 transition hover:bg-ink-50 hover:text-ink-900"
+                aria-label={expanded ? 'Collapse chat window' : 'Expand chat to fullscreen'}
+                title={expanded ? 'Restore size' : 'Fullscreen'}
+              >
+                {expanded ? <Shrink className="h-4 w-4" /> : <Expand className="h-4 w-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  setExpanded(false)
+                }}
+                className="rounded-xl p-2 text-ink-500 transition hover:bg-ink-50 hover:text-ink-900"
+                aria-label="Close chat"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </header>
 
           <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto bg-ink-50/60 px-4 py-4" aria-live="polite">
@@ -232,8 +261,14 @@ export default function ChatWidget() {
       <button
         type="button"
         onClick={() => {
-          if (!open && !user) setError(LOGIN_PROMPT)
-          setOpen((o) => !o)
+          if (open) {
+            setOpen(false)
+            setExpanded(false)
+            return
+          }
+          setExpanded(false)
+          if (!user) setError(LOGIN_PROMPT)
+          setOpen(true)
         }}
         aria-label={open ? 'Close PetNexa Assistant chat' : 'Open PetNexa Assistant chat'}
         aria-expanded={open}
