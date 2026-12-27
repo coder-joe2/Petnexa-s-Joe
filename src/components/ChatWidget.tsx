@@ -18,7 +18,7 @@ const STARTERS = [
   'How does the emergency QR tag work?',
 ]
 
-export default function ChatWidget() {
+export default function ChatWidget({ hidden = false }: { hidden?: boolean }) {
   const { user } = useAuth()
   const [open, setOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -60,6 +60,12 @@ export default function ChatWidget() {
     const list = listRef.current
     if (list) list.scrollTop = list.scrollHeight
   }, [open, messages, loading, error])
+
+  useEffect(() => {
+    if (!hidden) return
+    setOpen(false)
+    setExpanded(false)
+  }, [hidden])
 
   const request = async (history: ChatMessage[]) => {
     setLoading(true)
@@ -114,6 +120,8 @@ export default function ChatWidget() {
   }
 
   const canRetry = !loading && messages.length > 0 && messages[messages.length - 1].role === 'user'
+
+  if (hidden) return null
 
   return (
     <>
@@ -275,7 +283,7 @@ export default function ChatWidget() {
         aria-controls="petnexa-chat-panel"
         aria-haspopup="dialog"
         title={open ? 'Close chat' : 'Ask PetNexa'}
-        className={`group fixed right-5 z-40 grid h-14 w-14 place-items-center rounded-2xl bg-brand-500 text-white shadow-xl shadow-brand-500/35 transition duration-200 hover:-translate-y-0.5 hover:bg-brand-600 active:scale-95 ${user ? 'bottom-24 lg:bottom-5' : 'bottom-5'}`}
+        className={`group fixed right-5 z-40 grid h-14 w-14 place-items-center rounded-2xl bg-brand-500 text-white shadow-xl shadow-brand-500/35 transition duration-200 hover:-translate-y-0.5 hover:bg-brand-600 active:scale-95 ${user ? 'bottom-[calc(6rem+env(safe-area-inset-bottom))] lg:bottom-5' : 'bottom-5'}`}
       >
         {open ? <X className="h-6 w-6" /> : <PawPrint className="h-6 w-6" />}
       </button>

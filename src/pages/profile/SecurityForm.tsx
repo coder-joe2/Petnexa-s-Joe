@@ -64,18 +64,18 @@ export default function SecurityForm() {
         </div>
         <PasswordChecklist value={form.next} />
         {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700" role="alert">{error}</p>}
-        <div className="flex flex-wrap items-center justify-end gap-4">
+        <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-4">
           <button type="button" onClick={() => setForgotOpen(true)} className="text-sm font-semibold text-brand-600 hover:underline">
             Forgot Password?
           </button>
-          <button className="btn-dark"><KeyRound className="h-4 w-4" /> Update password</button>
+          <button className="btn-dark w-full sm:w-auto"><KeyRound className="h-4 w-4" /> Update password</button>
         </div>
       </form>
 
       <section className="rounded-2xl border border-red-200 bg-red-50/50 p-5 sm:p-7">
         <h2 className="text-lg font-bold text-red-700">Delete account</h2>
         <p className="mt-1 text-sm text-ink-700">Removes your profile, pets and vaccination records permanently.</p>
-        <button className="btn-danger mt-4" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> Delete my account</button>
+        <button className="btn-danger mt-4 w-full sm:w-auto" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> Delete my account</button>
       </section>
 
       <Modal open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete your account?">

@@ -43,9 +43,9 @@ export default function AccountForm() {
         <p className="text-sm text-ink-500">These details appear on your pets&rsquo; emergency tags.</p>
       </div>
 
-      <div className="flex items-center gap-4">
-        <UserAvatar user={user} className="h-20 w-20 text-2xl" />
-        <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+        <UserAvatar user={user} className="h-16 w-16 shrink-0 text-xl sm:h-20 sm:w-20 sm:text-2xl" />
+        <div className="flex min-w-0 flex-wrap gap-2">
           <button type="button" className="btn-ghost" onClick={() => file.current?.click()}><Camera className="h-4 w-4" /> Change photo</button>
           {user.avatar && <button type="button" className="btn-ghost" onClick={() => updateProfile({ avatar: undefined })}>Remove</button>}
         </div>
@@ -58,7 +58,7 @@ export default function AccountForm() {
         <Field label="Phone" error={errors.phone}><input type="tel" className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
         <Field label="City" error={errors.city}><input className="input" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></Field>
       </div>
-      <div className="flex justify-end"><button className="btn-primary"><Save className="h-4 w-4" /> Save changes</button></div>
+      <div className="flex justify-end"><button className="btn-primary w-full sm:w-auto"><Save className="h-4 w-4" /> Save changes</button></div>
     </form>
   )
 }

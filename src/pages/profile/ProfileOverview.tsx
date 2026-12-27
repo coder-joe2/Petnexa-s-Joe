@@ -8,37 +8,49 @@ import { daysUntil, formatDate, vaccineStatus } from '../../lib/utils'
 export default function ProfileOverview({ onNavigate }: { onNavigate: (r: Route) => void }) {
   const { user } = useAuth()
   const { pets, vaccines } = usePets()
-  const { count } = useCart()
+  const { count, products } = useCart()
   if (!user) return null
 
   const upcoming = vaccines.filter((v) => !v.givenDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 5)
+  const balanceLoading = products === null
   const stats = [
     { label: 'Pets', value: pets.length, icon: PawPrint, tone: 'bg-brand-100 text-brand-700' },
     { label: 'Vaccines done', value: vaccines.filter((v) => v.givenDate).length, icon: Syringe, tone: 'bg-leaf-100 text-leaf-600' },
     { label: 'Pending', value: upcoming.length === 0 ? 0 : vaccines.filter((v) => !v.givenDate).length, icon: CalendarClock, tone: 'bg-amber-100 text-amber-700' },
-    { label: 'In cart', value: count, icon: ShoppingCart, tone: 'bg-sky-100 text-sky-700' },
+    { label: 'In cart', value: count, icon: ShoppingCart, tone: 'bg-sky-100 text-sky-700', loading: balanceLoading },
   ]
 
   return (
-    <div className="grid gap-6">
-      <div className="rounded-3xl bg-ink-900 p-6 text-white sm:p-8">
+    <div className="grid gap-5 sm:gap-6">
+      <div className="rounded-3xl bg-ink-900 p-5 text-white sm:p-8">
         <h2 className="text-2xl font-extrabold">Hello, {user.name.split(' ')[0]}</h2>
-        <p className="mt-1 text-sm text-ink-300">Member since {formatDate(user.createdAt.slice(0, 10))} · {user.city}</p>
+        <p className="mt-1 break-words text-sm text-ink-300">
+          Member since {formatDate(user.createdAt.slice(0, 10))} · {user.city || 'Your city'}
+        </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {stats.map((s) => (
-          <div key={s.label} className="card p-4">
-            <span className={`grid h-10 w-10 place-items-center rounded-xl ${s.tone}`}><s.icon className="h-5 w-5" /></span>
-            <p className="mt-3 font-display text-3xl font-extrabold">{s.value}</p>
-            <p className="text-sm text-ink-500">{s.label}</p>
+          <div key={s.label} className="card flex min-w-0 flex-col p-3.5 sm:p-4">
+            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl sm:h-10 sm:w-10 ${s.tone}`}>
+              <s.icon className="h-4 w-4 sm:h-5 sm:w-5" />
+            </span>
+            {s.loading ? (
+              <span className="mt-3 inline-block h-7 w-10 animate-pulse rounded-lg bg-ink-100 sm:h-9" aria-label="Loading" />
+            ) : (
+              <p className="mt-3 font-display text-2xl font-extrabold leading-none sm:text-3xl">{s.value}</p>
+            )}
+            <p className="mt-1.5 text-xs leading-snug text-ink-500 sm:text-sm">{s.label}</p>
           </div>
         ))}
       </div>
 
-      <div className="grid gap-6">
-        <section className="card p-5">
-          <div className="mb-4 flex items-center justify-between"><h3 className="font-bold">Next vaccinations</h3><button className="text-sm font-semibold text-brand-600 hover:underline" onClick={() => onNavigate('vaccination')}>Open tracker</button></div>
+      <div className="grid gap-5 sm:gap-6">
+        <section className="card p-4 sm:p-5">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h3 className="min-w-0 font-bold">Next vaccinations</h3>
+            <button className="shrink-0 text-sm font-semibold text-brand-600 hover:underline" onClick={() => onNavigate('vaccination')}>Open tracker</button>
+          </div>
           {upcoming.length === 0 ? <p className="text-sm text-ink-500">Nothing pending right now.</p> : (
             <ul className="grid gap-3">
               {upcoming.map((v) => {

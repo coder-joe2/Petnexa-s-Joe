@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import BottomNav from './components/BottomNav'
@@ -26,7 +26,6 @@ import TempPassword from './pages/TempPassword'
 function Shell() {
   const { route, go, replace } = useRoute()
   const { user } = useAuth()
-  const [communityTab, setCommunityTab] = useState<'feed' | 'alerts'>('feed')
   const isAdmin = user?.role === 'admin' || user?.role === 'owner'
   // The entry view ("/", "/home", "/addpet" or auth paths) is the Add Pet tab for signed-in users.
   const shellRoute: Route = route === 'home' || route === 'login' || route === 'register' || (route === 'admin' && !isAdmin) ? 'addpet' : route
@@ -43,7 +42,7 @@ function Shell() {
     addpet: <AddPet onNavigate={go} />,
     vaccination: <Vaccination onNavigate={go} />,
     emergency: <EmergencyQR onNavigate={go} />,
-    community: <Community tab={communityTab} onTabChange={setCommunityTab} />,
+    community: <Community />,
     store: <Store />,
     analyzer: <AIAnalyzer />,
     profile: <Profile onNavigate={go} />,
@@ -55,15 +54,11 @@ function Shell() {
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar route={shellRoute} onNavigate={go} />
-      <main key={shellRoute} className="flex-1 animate-fade-in pb-24 lg:pb-0">{pages[shellRoute]}</main>
+      <main key={shellRoute} className={`flex-1 animate-fade-in lg:pb-0 ${shellRoute === 'profile' ? '' : 'pb-24'}`}>{pages[shellRoute]}</main>
       <Footer />
-      <BottomNav
-        route={shellRoute}
-        onNavigate={go}
-        onOpenCommunity={(tab) => { setCommunityTab(tab); go('community') }}
-      />
+      <BottomNav route={shellRoute} onNavigate={go} />
       <CartDrawer />
-      <ChatWidget />
+      <ChatWidget hidden={shellRoute === 'profile'} />
     </div>
   )
 }

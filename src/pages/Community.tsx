@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Baby, Bell, BellRing, Heart, MapPin, MessageCircle, Plus, Send, Users } from 'lucide-react'
+import { Baby, Bell, BellRing, Heart, MapPin, MessageCircle, Plus, Send, ShoppingBag, Users, type LucideIcon } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import Modal from '../components/Modal'
 import Field from '../components/Field'
 import PetAvatar from '../components/PetAvatar'
+import Store from './Store'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { api, errorText } from '../lib/api'
@@ -13,24 +14,43 @@ import { initials, timeAgo } from '../lib/utils'
 
 const TAGS = ['Question', 'Health', 'Tips', 'Story']
 
-type CommunityTab = 'feed' | 'alerts'
+type CommunityTab = 'feed' | 'alerts' | 'store'
+const SECTIONS: { key: CommunityTab; label: string; icon: LucideIcon }[] = [
+  { key: 'feed', label: 'Feed', icon: MessageCircle },
+  { key: 'alerts', label: 'Newborn Alerts', icon: Baby },
+  { key: 'store', label: 'Store', icon: ShoppingBag },
+]
 
-export default function Community({ tab: controlledTab, onTabChange }: { tab?: CommunityTab; onTabChange?: (tab: CommunityTab) => void } = {}) {
-  const [localTab, setLocalTab] = useState<CommunityTab>('feed')
-  const tab = controlledTab ?? localTab
-  const setTab = (next: CommunityTab) => {
-    if (onTabChange) onTabChange(next)
-    else setLocalTab(next)
-  }
+export default function Community() {
+  const [tab, setTab] = useState<CommunityTab>('feed')
+
   return (
     <div className="container-x py-10">
       <PageHeader icon={Users} title="Community" subtitle="Share stories, ask questions and see newborn litter alerts from other pet parents." />
-      <div className="mb-6 inline-grid grid-cols-2 rounded-xl bg-ink-100 p-1" role="tablist">
-        {([['feed', 'Feed'], ['alerts', 'Newborn alerts']] as const).map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`rounded-lg px-5 py-2 text-sm font-semibold transition ${tab === k ? 'bg-white shadow' : 'text-ink-500'}`}>{label}</button>
+      <div className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 sm:pb-0" role="tablist" aria-label="Community sections">
+        {SECTIONS.map(({ key, label, icon: Icon }) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            id={`community-tab-${key}`}
+            aria-selected={tab === key}
+            aria-controls={`community-panel-${key}`}
+            onClick={() => setTab(key)}
+            className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
+              tab === key ? 'bg-ink-900 text-white shadow' : 'bg-white text-ink-700 ring-1 ring-ink-100 hover:ring-ink-300'
+            }`}
+          >
+            <Icon className="h-4 w-4" />
+            {label}
+          </button>
         ))}
       </div>
-      {tab === 'feed' ? <Feed /> : <Alerts />}
+      <div id={`community-panel-${tab}`} role="tabpanel" aria-labelledby={`community-tab-${tab}`} className="motion-safe:animate-fade-in">
+        {tab === 'feed' && <Feed />}
+        {tab === 'alerts' && <Alerts />}
+        {tab === 'store' && <Store embedded />}
+      </div>
     </div>
   )
 }

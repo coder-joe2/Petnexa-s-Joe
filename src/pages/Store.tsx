@@ -10,7 +10,7 @@ import { inr } from '../lib/utils'
 const ICONS: Record<Product['icon'], LucideIcon> = { bone: Bone, fish: Fish, bed: Bed, shirt: Shirt, pill: Pill, cookie: Cookie, bath: Bath, gift: Gift, heart: Heart, dog: Dog }
 const CATEGORIES: ('All' | ProductCategory)[] = ['All', 'Food', 'Toys', 'Care', 'Beds', 'Wear']
 
-export default function Store() {
+export default function Store({ embedded = false }: { embedded?: boolean }) {
   const { add, lines, setOpen, count, products } = useCart()
   const toast = useToast()
   const [cat, setCat] = useState<'All' | ProductCategory>('All')
@@ -21,15 +21,14 @@ export default function Store() {
     [cat, q, products],
   )
 
-  return (
-    <div className="container-x py-10">
-      <PageHeader
-        icon={ShoppingBag}
-        title="Pet store"
-        subtitle="Food, toys and care items picked for everyday life."
-        action={<button className="btn-dark" onClick={() => setOpen(true)}><ShoppingBag className="h-4 w-4" /> Cart ({count})</button>}
-      />
+  const cartButton = (
+    <button className="btn-dark" onClick={() => setOpen(true)}>
+      <ShoppingBag className="h-4 w-4" /> Cart ({count})
+    </button>
+  )
 
+  const content = (
+    <>
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           {CATEGORIES.map((c) => (
@@ -81,6 +80,30 @@ export default function Store() {
           })}
         </div>
       )}
+    </>
+  )
+
+  if (embedded) {
+    return (
+      <div>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-ink-500">Food, toys and care items picked for everyday life.</p>
+          {cartButton}
+        </div>
+        {content}
+      </div>
+    )
+  }
+
+  return (
+    <div className="container-x py-10">
+      <PageHeader
+        icon={ShoppingBag}
+        title="Pet store"
+        subtitle="Food, toys and care items picked for everyday life."
+        action={cartButton}
+      />
+      {content}
     </div>
   )
 }
