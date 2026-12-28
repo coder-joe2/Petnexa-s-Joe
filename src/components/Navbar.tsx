@@ -209,6 +209,18 @@ function AuthedNavbar({ route, onNavigate }: Props) {
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('profile')}
+            aria-label="Profile"
+            aria-current={route === 'profile' ? 'page' : undefined}
+            className={`rounded-xl p-2.5 transition lg:hidden ${
+              route === 'profile' ? 'bg-ink-900 text-white' : 'text-ink-800 hover:bg-ink-50'
+            }`}
+          >
+            <UserIcon className="h-5 w-5" />
+          </button>
         </div>
       </div>
     </header>

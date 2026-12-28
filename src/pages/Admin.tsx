@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { ShieldCheck } from 'lucide-react'
-import PageHeader from '../components/PageHeader'
+import { ChevronDown, Filter } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { api, errorText } from '../lib/api'
@@ -314,7 +313,7 @@ function Community() {
   )
 }
 
-export default function Admin() {
+export function AdminPanel() {
   const { user } = useAuth()
   const [tab, setTab] = useState<Tab>('Dashboard')
   const isAdmin = user?.role === 'admin' || user?.role === 'owner'
@@ -323,14 +322,33 @@ export default function Admin() {
     Dashboard: <Dashboard />, Users: <Users />, Pets: <Pets />, Vaccines: <Vaccines />, Store: <StoreAdmin />, Community: <Community />,
   }
   return (
-    <div className="container-x py-10">
-      <PageHeader icon={ShieldCheck} title="Admin panel" subtitle="Manage users, pets, vaccines, the store and the community." />
-      <div className="mb-6 flex gap-2 overflow-x-auto pb-1">
-        {TABS.map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${tab === t ? 'bg-ink-900 text-white' : 'bg-white text-ink-700 ring-1 ring-ink-100'}`}>{t}</button>
-        ))}
+    <div>
+      <div className="mb-5 flex items-center gap-2.5">
+        <label htmlFor="admin-filter" className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-ink-700">
+          <Filter className="h-4 w-4" /> Filter
+        </label>
+        <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
+          <select
+            id="admin-filter"
+            value={tab}
+            onChange={(e) => setTab(e.target.value as Tab)}
+            className="input appearance-none py-2 pl-3 pr-9"
+            aria-label="Admin section"
+          >
+            {TABS.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500" />
+        </div>
       </div>
       {views[tab]}
+    </div>
+  )
+}
+
+export default function Admin() {
+  return (
+    <div className="container-x py-10">
+      <AdminPanel />
     </div>
   )
 }

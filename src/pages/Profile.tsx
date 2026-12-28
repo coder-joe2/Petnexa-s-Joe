@@ -3,29 +3,32 @@ import { LayoutDashboard, LogOut, Shield, ShieldCheck, User, type LucideIcon } f
 import UserAvatar from '../components/UserAvatar'
 import { useAuth } from '../context/AuthContext'
 import type { Route } from '../hooks/useRoute'
+import { AdminPanel } from './Admin'
 
 const ProfileOverview = lazy(() => import('./profile/ProfileOverview'))
 const AccountForm = lazy(() => import('./profile/AccountForm'))
 const SecurityForm = lazy(() => import('./profile/SecurityForm'))
 
-type Tab = 'overview' | 'account' | 'security'
+type Tab = 'overview' | 'account' | 'security' | 'admin'
 const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
   { key: 'overview', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'account', label: 'Account', icon: User },
   { key: 'security', label: 'Security', icon: ShieldCheck },
 ]
+const ADMIN_TAB: { key: Tab; label: string; icon: LucideIcon } = { key: 'admin', label: 'Admin', icon: Shield }
 
 const TAB_KEY_PREFIX = 'petnexa:profile-tab:'
 
 function isTab(value: unknown): value is Tab {
-  return value === 'overview' || value === 'account' || value === 'security'
+  return value === 'overview' || value === 'account' || value === 'security' || value === 'admin'
 }
 
-function readSavedTab(userId?: string): Tab {
+function readSavedTab(userId?: string, isAdmin = false): Tab {
   if (!userId) return 'overview'
   try {
     const saved = sessionStorage.getItem(`${TAB_KEY_PREFIX}${userId}`)
-    return isTab(saved) ? saved : 'overview'
+    if (!isTab(saved)) return 'overview'
+    return saved === 'admin' && !isAdmin ? 'overview' : saved
   } catch {
     return 'overview'
   }
@@ -78,7 +81,8 @@ function ProfileSkeleton({ variant }: { variant: Tab }) {
 
 export default function Profile({ onNavigate }: { onNavigate: (r: Route) => void }) {
   const { user, logout } = useAuth()
-  const [tab, setTab] = useState<Tab>(() => readSavedTab(user?.id))
+  const isAdmin = user?.role === 'admin' || user?.role === 'owner'
+  const [tab, setTab] = useState<Tab>(() => readSavedTab(user?.id, user?.role === 'admin' || user?.role === 'owner'))
   const [visited, setVisited] = useState<Set<Tab>>(() => new Set([tab]))
 
   useEffect(() => {
@@ -88,10 +92,15 @@ export default function Profile({ onNavigate }: { onNavigate: (r: Route) => void
     } catch { /* storage blocked: tab still persists while the page stays mounted */ }
   }, [tab, user])
 
+  useEffect(() => {
+    if (!isAdmin && tab === 'admin') setTab('overview')
+  }, [isAdmin, tab])
+
   if (!user) return null
-  const isAdmin = user.role === 'admin' || user.role === 'owner'
+  const sections = isAdmin ? [...TABS, ADMIN_TAB] : TABS
 
   const selectTab = (next: Tab) => {
+    if (next === 'admin' && !isAdmin) return
     setTab(next)
     setVisited((previous) => {
       if (previous.has(next)) return previous
@@ -129,7 +138,7 @@ export default function Profile({ onNavigate }: { onNavigate: (r: Route) => void
             }`}
             aria-label="Profile sections"
           >
-            {TABS.map(({ key, label, icon: Icon }) => (
+            {sections.map(({ key, label, icon: Icon }) => (
               <button
                 key={key}
                 type="button"
@@ -143,16 +152,6 @@ export default function Profile({ onNavigate }: { onNavigate: (r: Route) => void
                 <span className="truncate">{label}</span>
               </button>
             ))}
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => onNavigate('admin')}
-                className="flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-1 py-2.5 text-[10px] font-semibold text-ink-700 transition hover:bg-ink-50 min-[360px]:px-2 min-[360px]:text-[11px] min-[390px]:text-xs sm:gap-2 sm:text-sm lg:justify-start lg:gap-2.5 lg:px-3.5"
-              >
-                <Shield className="hidden h-4 w-4 shrink-0 sm:block" />
-                <span className="truncate">Admin</span>
-              </button>
-            )}
           </nav>
         </aside>
 
@@ -176,6 +175,11 @@ export default function Profile({ onNavigate }: { onNavigate: (r: Route) => void
               <Suspense fallback={<ProfileSkeleton variant="security" />}>
                 <SecurityForm />
               </Suspense>
+            </div>
+          )}
+          {isAdmin && visited.has('admin') && (
+            <div hidden={tab !== 'admin'} className="motion-safe:animate-fade-in">
+              <AdminPanel />
             </div>
           )}
         </div>
