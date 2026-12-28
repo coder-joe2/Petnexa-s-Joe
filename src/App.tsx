@@ -6,6 +6,7 @@ import CartDrawer from './components/CartDrawer'
 import ChatWidget from './components/ChatWidget'
 import { useAuth } from './context/AuthContext'
 import { PetProvider } from './context/PetContext'
+import { NotificationProvider } from './context/NotificationContext'
 import { CartProvider } from './context/CartContext'
 import { useRoute, type Route } from './hooks/useRoute'
 import Auth from './pages/Auth'
@@ -106,9 +107,11 @@ export default function App() {
 
   return (
     <PetProvider key={user.id} userId={user.id}>
-      <CartProvider userId={user.id}>
-        <Shell />
-      </CartProvider>
+      <NotificationProvider userId={user.id}>
+        <CartProvider userId={user.id}>
+          <Shell />
+        </CartProvider>
+      </NotificationProvider>
     </PetProvider>
   )
 }

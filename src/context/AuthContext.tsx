@@ -16,6 +16,7 @@ import {
 import type { PetType, User } from '../types'
 import { ApiError, api, errorText, getToken, setToken } from '../lib/api'
 import { clearCachedAccount, readCachedUser, writeCachedUser } from '../lib/cache'
+import { clearNotifications, ensureWelcomeNotification } from '../lib/notifications'
 import { resetSessionSync, seedSession, startSessionSync } from '../lib/sessionSync'
 import { firebaseAuth, googleProvider } from '../lib/firebase'
 import { PASSWORD_RULES_ERROR } from '../lib/password'
@@ -111,7 +112,7 @@ export function useAuth() {
   return ctx
 }
 
-interface AuthResponse { token: string; user: User }
+interface AuthResponse { token: string; user: User; created?: boolean }
 
 const isUnauthorized = (e: unknown) => typeof e === 'object' && e !== null && (e as { status?: number }).status === 401
 
@@ -171,6 +172,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const startSession = useCallback((res: AuthResponse, nextRoute: 'addpet') => {
     setToken(res.token)
     seedSession(res.token, res.user)
+    if (res.created) ensureWelcomeNotification(res.user.id)
     writeCachedUser(res.user)
     setLoading(false)
     setUser(res.user)
@@ -227,6 +229,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         petName: input.petName,
         petType: input.petType,
       })
+      // A brand-new Firebase email/password signup always gets the in-app welcome greeting.
+      ensureWelcomeNotification(res.user.id)
       startSession(res, 'addpet')
       return null
     } catch (e) {
@@ -422,6 +426,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             .finally(() => { void signOut(firebaseAuth).catch(() => {}) })
         }
         try { localStorage.removeItem(`petnexa:cart:${user.id}`) } catch { /* ignore */ }
+        clearNotifications(user.id)
         clearCachedAccount(user.id)
         logout()
       })

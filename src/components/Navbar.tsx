@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Home, Info, LayoutGrid, LogIn, LogOut, Menu, PawPrint, QrCode, ShoppingBag, ShoppingCart, ShieldCheck, Sparkles, Syringe, User as UserIcon, Users, X, type LucideIcon } from 'lucide-react'
+import { Bell, CheckCheck, Clock, Home, Info, LayoutGrid, LogIn, LogOut, Menu, PawPrint, QrCode, ShoppingBag, ShoppingCart, ShieldCheck, Sparkles, Syringe, User as UserIcon, Users, X, type LucideIcon } from 'lucide-react'
 import Logo from './Logo'
 import UserAvatar from './UserAvatar'
 import { useAuth } from '../context/AuthContext'
 import { useCartOptional } from '../context/CartContext'
+import { useNotifications } from '../context/NotificationContext'
+import { isNotificationDelivered } from '../lib/notifications'
+import { formatDate } from '../lib/utils'
 import type { Route } from '../hooks/useRoute'
 
 export const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
@@ -99,12 +102,19 @@ function PublicNavbar({ route, onNavigate }: Props) {
 function AuthedNavbar({ route, onNavigate }: Props) {
   const { user, logout } = useAuth()
   const cart = useCartOptional()
+  const { notifications, unreadCount, permission, requestPermission, markRead, markAllRead } = useNotifications()
   const [drop, setDrop] = useState(false)
   const [notif, setNotif] = useState(false)
+  const [askingPermission, setAskingPermission] = useState(false)
   const dropRef = useRef<HTMLDivElement>(null)
   const notifRef = useRef<HTMLDivElement>(null)
   const count = cart?.count ?? 0
   const setOpen = cart?.setOpen ?? (() => {})
+
+  const enableBrowserAlerts = async () => {
+    setAskingPermission(true)
+    try { await requestPermission() } finally { setAskingPermission(false) }
+  }
 
   useEffect(() => {
     setDrop(false)
@@ -163,7 +173,14 @@ function AuthedNavbar({ route, onNavigate }: Props) {
           </button>
 
           <div ref={dropRef} className="relative hidden lg:block">
-            <button onClick={() => { setDrop((d) => !d); setNotif(false) }} className="flex items-center rounded-full ring-2 ring-transparent transition hover:ring-brand-500/40" aria-label="Account menu">
+            <button
+              onClick={() => { setDrop((d) => !d); setNotif(false) }}
+              className={`flex items-center rounded-full ring-2 transition ${
+                route === 'profile' ? 'ring-brand-500' : 'ring-transparent hover:ring-brand-500/40'
+              }`}
+              aria-label="Account menu"
+              aria-current={route === 'profile' ? 'page' : undefined}
+            >
               <UserAvatar user={user} />
             </button>
             {drop && (
@@ -191,21 +208,141 @@ function AuthedNavbar({ route, onNavigate }: Props) {
             <button
               type="button"
               onClick={() => { setNotif((n) => !n); setDrop(false) }}
-              className="relative rounded-xl p-2.5 text-ink-800 transition hover:bg-ink-50"
-              aria-label="Notifications"
+              className={`relative rounded-xl p-2.5 text-ink-800 transition hover:bg-ink-50 ${
+                notif ? 'bg-ink-50' : ''
+              }`}
+              aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
               aria-expanded={notif}
             >
               <Bell className="h-5 w-5" />
+              {unreadCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand-500 px-1 text-[11px] font-bold text-white">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
             </button>
             {notif && (
-              <div role="dialog" aria-label="Notifications" className="absolute right-0 mt-3 w-64 animate-slide-down rounded-2xl border border-ink-100 bg-white p-4 shadow-xl">
+              <div
+                role="dialog"
+                aria-label="Notifications"
+                className="fixed inset-x-3 top-[4.25rem] z-50 max-h-[min(30rem,calc(100vh-10rem))] animate-slide-down overflow-y-auto rounded-3xl border border-ink-100 bg-white p-4 shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:max-h-[min(34rem,calc(100vh-6rem))] sm:w-[22rem]"
+              >
                 <div className="flex items-start justify-between gap-3">
-                  <p className="font-semibold">Notifications</p>
-                  <button type="button" onClick={() => setNotif(false)} aria-label="Close notifications" className="rounded-lg p-1 text-ink-500 transition hover:bg-ink-50 hover:text-ink-900">
-                    <X className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold">Notifications</p>
+                    {unreadCount > 0 && (
+                      <span className="rounded-full bg-brand-500 px-2 py-0.5 text-[11px] font-bold text-white">{unreadCount} new</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={markAllRead}
+                        className="rounded-lg px-2 py-1 text-[11px] font-semibold text-brand-600 transition hover:bg-brand-50"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                    <button type="button" onClick={() => setNotif(false)} aria-label="Close notifications" className="rounded-lg p-1 text-ink-500 transition hover:bg-ink-50 hover:text-ink-900">
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
-                <p className="mt-1 text-sm text-ink-500">You&rsquo;re all caught up. New reminders and updates will appear here.</p>
+
+                {permission === 'default' && (
+                  <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-brand-100 bg-brand-50 px-3 py-2.5">
+                    <p className="text-xs leading-relaxed text-ink-700">
+                      Get browser alerts 2 days and 1 day before a vaccine is due.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={enableBrowserAlerts}
+                      disabled={askingPermission}
+                      className="shrink-0 rounded-full bg-ink-900 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-ink-800 disabled:opacity-60"
+                    >
+                      {askingPermission ? 'Asking...' : 'Turn on'}
+                    </button>
+                  </div>
+                )}
+                {permission === 'denied' && (
+                  <p className="mt-3 rounded-2xl border border-ink-100 bg-ink-50 px-3 py-2.5 text-xs leading-relaxed text-ink-500">
+                    Browser alerts are blocked in your browser settings. Reminders will still show here in the app.
+                  </p>
+                )}
+                {permission === 'unsupported' && (
+                  <p className="mt-3 rounded-2xl border border-ink-100 bg-ink-50 px-3 py-2.5 text-xs leading-relaxed text-ink-500">
+                    This browser does not support browser alerts. Reminders will still show here in the app.
+                  </p>
+                )}
+                {permission === 'granted' && (
+                  <p className="mt-3 flex items-center gap-2 rounded-2xl border border-leaf-100 bg-leaf-100/50 px-3 py-2.5 text-xs font-medium text-ink-700">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-leaf-500" />
+                    Browser alerts are on for vaccine reminders.
+                  </p>
+                )}
+
+                {notifications.length === 0 ? (
+                  <p className="mt-4 text-sm text-ink-500">
+                    You&rsquo;re all caught up. New reminders and updates will appear here.
+                  </p>
+                ) : (
+                  <ul className="mt-3 grid gap-2">
+                    {notifications.map((n) => {
+                      const delivered = isNotificationDelivered(n)
+                      const unread = delivered && !n.readAt
+                      return (
+                        <li
+                          key={n.id}
+                          className={`rounded-2xl border p-3 transition ${
+                            unread ? 'border-brand-100 bg-brand-50/50' : 'border-ink-100 bg-white'
+                          }`}
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl ${
+                              delivered ? 'bg-brand-500/10 text-brand-600' : 'bg-ink-50 text-ink-500'
+                            }`}>
+                              {!delivered
+                                ? <Clock className="h-4 w-4" />
+                                : n.kind === 'welcome'
+                                  ? <PawPrint className="h-4 w-4" />
+                                  : <Syringe className="h-4 w-4" />}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <p className={`text-sm font-semibold ${unread ? 'text-ink-900' : 'text-ink-700'}`}>{n.title}</p>
+                                {unread && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-label="Unread" />}
+                              </div>
+                              <p className="mt-0.5 text-xs leading-relaxed text-ink-500">{n.message}</p>
+                              <div className="mt-2 flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-medium text-ink-500">
+                                  {!delivered
+                                    ? `Scheduled for ${formatDate(n.remindOn ?? '')}`
+                                    : n.kind === 'vaccine' && n.dueDate
+                                      ? `Due ${formatDate(n.dueDate)}`
+                                      : 'Just now'}
+                                </span>
+                                {unread ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => markRead(n.id)}
+                                    className="shrink-0 text-[11px] font-semibold text-brand-600 transition hover:text-brand-700"
+                                  >
+                                    Mark as read
+                                  </button>
+                                ) : delivered ? (
+                                  <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-ink-500">
+                                    <CheckCheck className="h-3 w-3" /> Read
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
               </div>
             )}
           </div>
@@ -215,11 +352,13 @@ function AuthedNavbar({ route, onNavigate }: Props) {
             onClick={() => onNavigate('profile')}
             aria-label="Profile"
             aria-current={route === 'profile' ? 'page' : undefined}
-            className={`rounded-xl p-2.5 transition lg:hidden ${
-              route === 'profile' ? 'bg-ink-900 text-white' : 'text-ink-800 hover:bg-ink-50'
+            className={`grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full p-0.5 ring-2 ring-offset-2 ring-offset-white transition lg:hidden ${
+              route === 'profile'
+                ? 'bg-ink-900 text-white ring-brand-500'
+                : 'border border-ink-200 bg-white ring-transparent hover:border-brand-400 hover:ring-brand-500/20'
             }`}
           >
-            <UserIcon className="h-5 w-5" />
+            <UserAvatar user={user} className="h-full w-full text-xs" />
           </button>
         </div>
       </div>

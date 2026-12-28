@@ -132,7 +132,7 @@ r.post('/signup', async (req, res) => {
   if (petName?.trim()) {
     await Pet.create({ ownerId: user.id, name: petName.trim(), type: petType || 'Dog', breed: '', gender: 'Male', birthDate: '' })
   }
-  res.json({ token: signToken(String(user._id), user.tokenVersion ?? 0), user: withRole(toClient(user.toObject())) })
+  res.json({ token: signToken(String(user._id), user.tokenVersion ?? 0), user: withRole(toClient(user.toObject())), created: true })
   // Account is finalized and the app is opening Add Pet: send the welcome invitation without blocking.
   sendWelcomeEmail(user)
 })
@@ -176,6 +176,7 @@ r.post('/firebase', async (req, res) => {
   }
 
   try {
+    let created = false
     let user = await User.findOne({ firebaseUid: decoded.uid })
     if (!user) {
       const byEmail = await User.findOne({ email })
@@ -235,6 +236,7 @@ r.post('/firebase', async (req, res) => {
         firebaseUid: decoded.uid,
         passwordHash: isPasswordSignIn ? await bcrypt.hash(password, 10) : undefined,
       })
+      created = true
       const safePetName = cleanText(petName, 80)
       if (safePetName) {
         await Pet.create({
@@ -250,7 +252,7 @@ r.post('/firebase', async (req, res) => {
     }
 
     const plain = typeof user.toObject === 'function' ? user.toObject() : user
-    return res.json({ token: signToken(String(user._id), user.tokenVersion ?? 0), user: withRole(toClient(plain)) })
+    return res.json({ token: signToken(String(user._id), user.tokenVersion ?? 0), user: withRole(toClient(plain)), created })
   } catch (err) {
     console.error('[auth/firebase]', err)
     if (err?.code === 11000) {

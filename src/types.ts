@@ -13,6 +13,24 @@ export interface User {
   createdAt: string
 }
 
+export interface AppNotification {
+  id: string
+  kind: 'welcome' | 'vaccine'
+  title: string
+  message: string
+  createdAt: string
+  /** Local date (YYYY-MM-DD) when this notification becomes due. Omit for immediate notifications. */
+  remindOn?: string
+  readAt?: string
+  browserNotifiedAt?: string
+  vaccineId?: string
+  petId?: string
+  petName?: string
+  vaccineName?: string
+  dueDate?: string
+  daysBefore?: number
+}
+
 export interface EmergencyInfo {
   altPhone: string
   address: string
