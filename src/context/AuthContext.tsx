@@ -16,7 +16,7 @@ import {
 import type { PetType, User } from '../types'
 import { ApiError, api, errorText, getToken, setToken } from '../lib/api'
 import { clearCachedAccount, readCachedUser, writeCachedUser } from '../lib/cache'
-import { clearNotifications, ensureWelcomeNotification } from '../lib/notifications'
+import { clearNotifications, clearPreferredReminderTime, ensureWelcomeNotification } from '../lib/notifications'
 import { resetSessionSync, seedSession, startSessionSync } from '../lib/sessionSync'
 import { firebaseAuth, googleProvider } from '../lib/firebase'
 import { PASSWORD_RULES_ERROR } from '../lib/password'
@@ -427,6 +427,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         try { localStorage.removeItem(`petnexa:cart:${user.id}`) } catch { /* ignore */ }
         clearNotifications(user.id)
+        clearPreferredReminderTime(user.id)
         clearCachedAccount(user.id)
         logout()
       })

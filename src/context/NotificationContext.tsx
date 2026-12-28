@@ -161,14 +161,16 @@ export function NotificationProvider({ userId, children }: { userId: string; chi
     return result
   }, [])
 
+  // checkTick is included so a reminder whose time arrives while the app is open
+  // flips to unread without waiting for a reload.
   const unreadCount = useMemo(
     () => notifications.filter((n) => isNotificationUnread(n, today)).length,
-    [notifications, today],
+    [notifications, today, checkTick],
   )
 
   const value = useMemo<NotificationContextValue>(() => ({
     notifications, unreadCount, permission, requestPermission, markRead, markAllRead,
-  }), [notifications, unreadCount, permission, requestPermission, markRead, markAllRead])
+  }), [notifications, unreadCount, permission, requestPermission, markRead, markAllRead, checkTick])
 
   return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>
 }

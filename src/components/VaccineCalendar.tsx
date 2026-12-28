@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Syringe } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Vaccine } from '../types'
 import { daysUntil, formatDate, todayISO, vaccineStatus, type VaccineStatus } from '../lib/utils'
 
@@ -16,30 +16,6 @@ const TONE: Record<Pending, { circle: string; liquid: string; chip: string; labe
   upcoming: { circle: 'bg-sky-100 text-sky-700', liquid: 'text-sky-500', chip: 'bg-sky-100 text-sky-700', label: 'Upcoming' },
 }
 const RANK: Record<Pending, number> = { overdue: 3, soon: 2, upcoming: 1 }
-
-/** A little syringe whose needle is stuck into the date. The tip sits at the top-left edge of the date circle. */
-function StuckSyringe({ liquid, delay }: { liquid: string; delay: number }) {
-  return (
-    <span
-      aria-hidden
-      className="pointer-events-none absolute z-10 h-[9px] w-[34px]"
-      style={{ left: 'calc(50% - 9px)', top: '25px', transform: 'translate(-100%, -50%) rotate(45deg)', transformOrigin: '100% 50%' }}
-    >
-      <span className="block animate-poke" style={{ animationDelay: `${delay}ms` }}>
-        <svg viewBox="0 0 60 16" className={`block h-full w-full overflow-visible drop-shadow-sm ${liquid}`}>
-          <rect x="0" y="1" width="3" height="14" rx="1.2" className="fill-ink-800" />
-          <rect x="3" y="7" width="10" height="2" className="fill-ink-800" />
-          <rect x="12" y="2" width="2.6" height="12" rx="1.2" className="fill-ink-800" />
-          <rect x="14.6" y="4" width="29" height="8" rx="2" className="fill-white stroke-ink-700" strokeWidth="1.2" />
-          <rect x="20" y="5.4" width="22" height="5.2" rx="1.2" fill="currentColor" opacity=".9" />
-          <path d="M26 4v2.2M31 4v3M36 4v2.2M41 4v3" className="stroke-ink-700" strokeWidth="1" />
-          <path d="M43.6 6 48.5 7.2v1.6L43.6 10Z" className="fill-ink-800" />
-          <line x1="48.5" y1="8" x2="60" y2="8" className="stroke-ink-800" strokeWidth="1.3" strokeLinecap="round" />
-        </svg>
-      </span>
-    </span>
-  )
-}
 
 export default function VaccineCalendar({ vaccines, petName, onDateClick }: { vaccines: Vaccine[]; petName: string; onDateClick?: (date: string) => void }) {
   const today = todayISO()
@@ -77,9 +53,10 @@ export default function VaccineCalendar({ vaccines, petName, onDateClick }: { va
   const nextText = next
     ? (() => {
         const d = daysUntil(next.dueDate)
-        return `Next shot: ${next.name} · ${d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`}`
+        const when = d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`
+        return `Next entry: ${next.emoji ? `${next.emoji} ` : ''}${next.name} - ${when}`
       })()
-    : `No upcoming shots for ${petName}`
+    : `No upcoming entries for ${petName}`
 
   const selectedList = byDate.get(selected) ?? []
 
@@ -91,7 +68,7 @@ export default function VaccineCalendar({ vaccines, petName, onDateClick }: { va
         <span className="absolute -left-8 top-10 h-24 w-24 rounded-full bg-white/5" aria-hidden />
         <div className="relative flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-400"><Syringe className="h-3.5 w-3.5" /> Vaccine calendar</p>
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-400"><CalendarDays className="h-3.5 w-3.5" /> Vaccine calendar</p>
             <h3 className="font-display text-xl font-extrabold sm:text-2xl">{monthLabel}</h3>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -125,15 +102,17 @@ export default function VaccineCalendar({ vaccines, petName, onDateClick }: { va
             const allDone = list.length > 0 && pending.length === 0
             const isToday = date === today
             const isSel = date === selected
-            const label = `${formatDate(date)}${list.length ? `, ${list.map((v) => v.name).join(', ')}` : ''}`
+            const pinEmoji = list.find((v) => v.emoji?.trim())?.emoji?.trim()
+            const label = `${formatDate(date)}${list.length ? `, ${list.map((v) => `${v.emoji ? `${v.emoji} ` : ''}${v.name}`).join(', ')}` : ''}`
 
             return (
               <button
                 key={date}
+                type="button"
                 onClick={() => { setSelected(date); onDateClick?.(date) }}
                 aria-label={label}
                 aria-pressed={isSel}
-                className="relative flex h-14 flex-col items-center justify-end pb-1 outline-none"
+                className="relative flex h-16 flex-col items-center justify-start gap-1 pt-0.5 outline-none"
               >
                 <span
                   className={[
@@ -147,7 +126,11 @@ export default function VaccineCalendar({ vaccines, petName, onDateClick }: { va
                   {allDone && <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-leaf-500 text-white"><Check className="h-2.5 w-2.5" strokeWidth={3} /></span>}
                   {list.length > 1 && <span className="absolute -right-1.5 -top-1.5 grid h-4 min-w-[1rem] place-items-center rounded-full bg-ink-900 px-1 text-[10px] font-bold text-white">{list.length}</span>}
                 </span>
-                {worst && <StuckSyringe liquid={TONE[worst].liquid} delay={(day % 7) * 160} />}
+                {pinEmoji ? (
+                  <span aria-hidden className="pointer-events-none text-base leading-none drop-shadow-sm">{pinEmoji}</span>
+                ) : list.length > 0 ? (
+                  <span aria-hidden className={`pointer-events-none h-1.5 w-1.5 rounded-full ${allDone ? 'bg-leaf-500' : 'bg-ink-300'}`} />
+                ) : null}
               </button>
             )
           })}
@@ -164,15 +147,15 @@ export default function VaccineCalendar({ vaccines, petName, onDateClick }: { va
         <div className="mt-4 rounded-2xl bg-ink-50 p-4">
           <p className="text-sm font-bold">{formatDate(selected)}</p>
           {selectedList.length === 0 ? (
-            <p className="mt-1 text-sm text-ink-500">No vaccines on this day.</p>
+            <p className="mt-1 text-sm text-ink-500">No entries on this day.</p>
           ) : (
             <ul className="mt-2 grid gap-2">
               {selectedList.map((v) => {
                 const s = vaccineStatus(v)
                 return (
                   <li key={v.id} className="flex items-center gap-3 text-sm">
-                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${s === 'done' ? 'bg-leaf-100 text-leaf-600' : TONE[s].circle}`}>
-                      {s === 'done' ? <Check className="h-4 w-4" /> : <Syringe className="h-4 w-4" />}
+                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${v.emoji ? 'bg-white text-lg leading-none shadow-sm' : s === 'done' ? 'bg-leaf-100 text-leaf-600' : TONE[s].circle}`}>
+                      {v.emoji ? <span aria-hidden>{v.emoji}</span> : s === 'done' ? <Check className="h-4 w-4" /> : <CalendarDays className="h-4 w-4" />}
                     </span>
                     <span className="min-w-0 flex-1 truncate font-semibold">{v.name}</span>
                     <span className={`chip ${s === 'done' ? 'bg-leaf-100 text-leaf-600' : TONE[s].chip}`}>{s === 'done' ? 'Done' : TONE[s].label}</span>

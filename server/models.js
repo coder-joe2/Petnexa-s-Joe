@@ -75,6 +75,9 @@ const vaccineSchema = new Schema({
   name: String,
   dueDate: String,
   givenDate: String,
+  emoji: String,
+  reminder: { type: Boolean, default: true },
+  reminderTime: String,
 }, opts)
 // Covers list-by-owner, list-by-owner+pet and cascade delete by pet.
 vaccineSchema.index({ ownerId: 1, petId: 1 })

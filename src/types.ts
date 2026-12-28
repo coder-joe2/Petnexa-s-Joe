@@ -21,12 +21,15 @@ export interface AppNotification {
   createdAt: string
   /** Local date (YYYY-MM-DD) when this notification becomes due. Omit for immediate notifications. */
   remindOn?: string
+  /** Local time (HH:MM) on remindOn. Omit for date-only/immediate notifications. */
+  remindTime?: string
   readAt?: string
   browserNotifiedAt?: string
   vaccineId?: string
   petId?: string
   petName?: string
   vaccineName?: string
+  emoji?: string
   dueDate?: string
   daysBefore?: number
 }
@@ -69,6 +72,12 @@ export interface Vaccine {
   name: string
   dueDate: string
   givenDate?: string
+  /** Optional custom emoji shown on the calendar under the date. */
+  emoji?: string
+  /** Whether reminders are enabled for this entry. Older records omit it (treated as enabled). */
+  reminder?: boolean
+  /** Preferred local time (HH:MM) for the 2-day and 1-day reminders. */
+  reminderTime?: string
 }
 
 export interface PostComment {

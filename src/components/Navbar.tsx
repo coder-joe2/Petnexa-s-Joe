@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { useCartOptional } from '../context/CartContext'
 import { useNotifications } from '../context/NotificationContext'
 import { isNotificationDelivered } from '../lib/notifications'
-import { formatDate } from '../lib/utils'
+import { formatDate, formatTimeLabel } from '../lib/utils'
 import type { Route } from '../hooks/useRoute'
 
 export const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
@@ -253,7 +253,7 @@ function AuthedNavbar({ route, onNavigate }: Props) {
                 {permission === 'default' && (
                   <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-brand-100 bg-brand-50 px-3 py-2.5">
                     <p className="text-xs leading-relaxed text-ink-700">
-                      Get browser alerts 2 days and 1 day before a vaccine is due.
+                      Get browser alerts 2 days and 1 day before a calendar entry is due.
                     </p>
                     <button
                       type="button"
@@ -278,7 +278,7 @@ function AuthedNavbar({ route, onNavigate }: Props) {
                 {permission === 'granted' && (
                   <p className="mt-3 flex items-center gap-2 rounded-2xl border border-leaf-100 bg-leaf-100/50 px-3 py-2.5 text-xs font-medium text-ink-700">
                     <span className="h-2 w-2 shrink-0 rounded-full bg-leaf-500" />
-                    Browser alerts are on for vaccine reminders.
+                    Browser alerts are on for calendar reminders.
                   </p>
                 )}
 
@@ -306,7 +306,9 @@ function AuthedNavbar({ route, onNavigate }: Props) {
                                 ? <Clock className="h-4 w-4" />
                                 : n.kind === 'welcome'
                                   ? <PawPrint className="h-4 w-4" />
-                                  : <Syringe className="h-4 w-4" />}
+                                  : n.emoji
+                                    ? <span className="text-base leading-none" aria-hidden>{n.emoji}</span>
+                                    : <Syringe className="h-4 w-4" />}
                             </span>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-start justify-between gap-2">
@@ -317,9 +319,9 @@ function AuthedNavbar({ route, onNavigate }: Props) {
                               <div className="mt-2 flex items-center justify-between gap-2">
                                 <span className="text-[11px] font-medium text-ink-500">
                                   {!delivered
-                                    ? `Scheduled for ${formatDate(n.remindOn ?? '')}`
+                                    ? `Scheduled for ${formatDate(n.remindOn ?? '')}${n.remindTime ? `, ${formatTimeLabel(n.remindTime)}` : ''}`
                                     : n.kind === 'vaccine' && n.dueDate
-                                      ? `Due ${formatDate(n.dueDate)}`
+                                      ? `Due ${formatDate(n.dueDate)}${n.remindTime ? `, ${formatTimeLabel(n.remindTime)}` : ''}`
                                       : 'Just now'}
                                 </span>
                                 {unread ? (

@@ -1,16 +1,23 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, CalendarClock, CalendarDays, Check, ClipboardList, PawPrint, Plus, Stethoscope, Syringe, Trash2, Wifi, WifiOff, X } from 'lucide-react'
+import { ArrowLeft, CalendarClock, CalendarDays, Check, ClipboardList, PawPrint, Plus, SmilePlus, Stethoscope, Trash2, Wifi, WifiOff, X } from 'lucide-react'
 import PetPicker from '../components/PetPicker'
 import EmptyState from '../components/EmptyState'
 import Modal from '../components/Modal'
 import Field from '../components/Field'
 import PetForm from '../components/PetForm'
+import EmojiPicker from '../components/EmojiPicker'
 import VaccineCalendar from '../components/VaccineCalendar'
+import { useAuth } from '../context/AuthContext'
 import { usePets } from '../context/PetContext'
 import { useToast } from '../context/ToastContext'
 import { useOnline } from '../hooks/useOnline'
 import type { Route } from '../hooks/useRoute'
-import { daysUntil, formatDate, todayISO, vaccineStatus, type VaccineStatus } from '../lib/utils'
+import {
+  isValidReminderTime,
+  loadPreferredReminderTime,
+  savePreferredReminderTime,
+} from '../lib/notifications'
+import { daysUntil, formatDate, formatTimeLabel, todayISO, vaccineStatus, type VaccineStatus } from '../lib/utils'
 
 const BADGE: Record<VaccineStatus, { label: (d: number) => string; cls: string }> = {
   done: { label: () => 'Done', cls: 'bg-leaf-100 text-leaf-600' },
@@ -58,7 +65,7 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
     setPendingName(name)
     setPromptDate(null)
     setPickingDate(true)
-    toast(name ? `Select a date on the calendar for ${name}.` : `Select a date on the calendar to add a vaccination for ${pet.name}.`)
+    toast(name ? `Select a date on the calendar for ${name}.` : `Select a date on the calendar to add an entry for ${pet.name}.`)
     window.setTimeout(() => {
       const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
       calendarRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' })
@@ -132,8 +139,8 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
                   const days = daysUntil(r.dueDate)
                   return (
                     <li key={r.id} style={{ animationDelay: `${i * 50}ms` }} className="card flex animate-fade-up flex-wrap items-center gap-x-4 gap-y-3 p-4">
-                      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${status === 'done' ? 'bg-leaf-100 text-leaf-600' : 'bg-ink-50 text-ink-700'}`}>
-                        {status === 'done' ? <Check className="h-5 w-5" /> : <Syringe className="h-5 w-5" />}
+                      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${r.emoji ? 'bg-white text-2xl leading-none shadow-sm ring-1 ring-ink-100' : status === 'done' ? 'bg-leaf-100 text-leaf-600' : 'bg-ink-50 text-ink-700'}`}>
+                        {r.emoji ? <span aria-hidden>{r.emoji}</span> : status === 'done' ? <Check className="h-5 w-5" /> : <CalendarDays className="h-5 w-5" />}
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold">{r.name}</p>
@@ -209,7 +216,7 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
                 {pickingDate && (
                   <div role="status" className="flex animate-slide-down items-start gap-3 rounded-2xl border border-brand-500/30 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700">
                     <CalendarDays className="mt-0.5 h-4 w-4 shrink-0" />
-                    <p className="flex-1">Select a date on the calendar to add a vaccination for {pet.name}.</p>
+                    <p className="flex-1">Select a date on the calendar to add an entry for {pet.name}.</p>
                     <button type="button" onClick={() => setPickingDate(false)} aria-label="Cancel adding vaccination" className="rounded-lg p-0.5 transition hover:bg-brand-100">
                       <X className="h-4 w-4" />
                     </button>
@@ -222,18 +229,28 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
         </>
       )}
 
-      <Modal open={promptDate !== null} onClose={closePrompt} title={`Add vaccination for ${pet.name}`}>
+      <Modal open={promptDate !== null} onClose={closePrompt} title={`Add entry for ${pet.name}`}>
         {promptDate !== null && (
-          <VaccineNameForm
+          <CalendarEntryForm
             key={`${promptDate}-${pendingName}`}
-            date={promptDate}
+            initialDate={promptDate}
             petName={pet.name}
             initialName={pendingName}
             onCancel={closePrompt}
-            onSave={async (name) => {
-              const ok = await addVaccine({ petId: pet.id, name, dueDate: promptDate })
+            onSave={async (entry) => {
+              const ok = await addVaccine({
+                petId: pet.id,
+                name: entry.name,
+                dueDate: entry.dueDate,
+                emoji: entry.emoji,
+                reminder: entry.reminder,
+                reminderTime: entry.reminderTime,
+              })
               if (ok) {
-                toast(`${name} logged for ${formatDate(promptDate)}`)
+                const reminderNote = entry.reminder && entry.reminderTime
+                  ? ` Reminder set for ${formatTimeLabel(entry.reminderTime)} (2 days and 1 day before).`
+                  : ''
+                toast(`${entry.emoji ? `${entry.emoji} ` : ''}${entry.name} pinned for ${formatDate(entry.dueDate)}.${reminderNote}`)
                 closePrompt()
               }
               return ok
@@ -261,41 +278,194 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
   )
 }
 
-function VaccineNameForm({ date, petName, initialName, onSave, onCancel }: {
-  date: string
+interface CalendarEntryDraft {
+  name: string
+  dueDate: string
+  emoji?: string
+  reminder: boolean
+  reminderTime?: string
+}
+
+function CalendarEntryForm({ initialDate, petName, initialName, onSave, onCancel }: {
+  initialDate: string
   petName: string
   initialName: string
-  onSave: (name: string) => Promise<boolean>
+  onSave: (entry: CalendarEntryDraft) => Promise<boolean>
   onCancel: () => void
 }) {
+  const { user } = useAuth()
+  const [savedPreferred] = useState(() => loadPreferredReminderTime(user?.id))
   const [name, setName] = useState(initialName)
+  const [emoji, setEmoji] = useState('')
+  const [reminder, setReminder] = useState(true)
+  const [date, setDate] = useState(initialDate)
+  const [time, setTime] = useState(() => (isValidReminderTime(savedPreferred) ? savedPreferred : '09:00'))
+  const [alwaysUseTime, setAlwaysUseTime] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  const today = todayISO()
+  const isPastDate = Boolean(date) && date < today
+  const reminderOn = reminder && !isPastDate
+  const effectiveTime = alwaysUseTime && isValidReminderTime(savedPreferred) ? savedPreferred : time
+  const cleanName = name.trim()
+  const dateValid = /^\d{4}-\d{2}-\d{2}$/.test(date)
+  const timeValid = !reminderOn || isValidReminderTime(effectiveTime)
+  const canSave = Boolean(cleanName) && dateValid && timeValid && !busy
+
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const clean = name.trim()
-    if (!clean) return setError('Enter the vaccination name.')
+    if (!cleanName) return setError('Enter a custom entry name first.')
+    if (!dateValid) return setError('Choose a date for this entry.')
+    if (reminderOn && !isValidReminderTime(effectiveTime)) return setError('Choose a reminder time or turn the reminder off.')
+    setError('')
     setBusy(true)
-    const ok = await onSave(clean)
+    if (alwaysUseTime && reminderOn) savePreferredReminderTime(user?.id, effectiveTime)
+    const ok = await onSave({
+      name: cleanName,
+      dueDate: date,
+      emoji: emoji || undefined,
+      reminder: reminderOn,
+      reminderTime: reminderOn ? effectiveTime : undefined,
+    })
     if (!ok) {
       setBusy(false)
-      setError('Could not save the vaccination. Please try again.')
+      setError('Could not save this entry. Please try again.')
     }
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4" noValidate>
-      <p className="text-sm text-ink-500">
-        Logging for <span className="font-semibold text-ink-800">{petName}</span> on <span className="font-semibold text-ink-800">{formatDate(date)}</span>.
-      </p>
-      <Field label="Vaccination name" error={error}>
-        <input className="input" value={name} onChange={(e) => { setName(e.target.value); setError('') }} placeholder="e.g. Rabies" autoFocus disabled={busy} />
-      </Field>
-      <div className="mt-2 flex justify-end gap-3">
-        <button type="button" className="btn-ghost" onClick={onCancel} disabled={busy}>Cancel</button>
-        <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Log vaccination'}</button>
-      </div>
-    </form>
+    <>
+      <form onSubmit={submit} className="grid gap-4" noValidate>
+        <p className="text-sm text-ink-500">
+          Pinning to <span className="font-semibold text-ink-800">{petName}</span>&rsquo;s calendar
+          {dateValid && <> for <span className="font-semibold text-ink-800">{formatDate(date)}</span></>}.
+        </p>
+
+        <Field label="Custom entry name" error={error}>
+          <input
+            className="input"
+            value={name}
+            onChange={(e) => { setName(e.target.value); setError('') }}
+            placeholder="e.g. Rabies vaccine, Travel checkup"
+            autoFocus
+            disabled={busy}
+          />
+        </Field>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              disabled={busy}
+              className="btn-ghost px-3.5 py-2 text-sm"
+              aria-haspopup="dialog"
+            >
+              {emoji ? <span className="text-lg leading-none" aria-hidden>{emoji}</span> : <SmilePlus className="h-4 w-4" />}
+              {emoji ? 'Change emoji' : 'Add Emoji'}
+            </button>
+            {emoji && (
+              <button
+                type="button"
+                onClick={() => setEmoji('')}
+                disabled={busy}
+                className="rounded-lg p-2 text-ink-500 transition hover:bg-ink-50 hover:text-ink-900"
+                aria-label="Remove emoji"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={reminderOn}
+            disabled={busy || isPastDate}
+            onClick={() => setReminder((v) => !v)}
+            className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
+              reminderOn
+                ? 'border-brand-500/40 bg-brand-50 text-brand-700'
+                : 'border-ink-200 bg-white text-ink-600'
+            } ${isPastDate ? 'cursor-not-allowed opacity-60' : ''}`}
+          >
+            <span className={`relative h-5 w-9 rounded-full transition ${reminderOn ? 'bg-brand-500' : 'bg-ink-300'}`}>
+              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${reminderOn ? 'left-[1.125rem]' : 'left-0.5'}`} />
+            </span>
+            Reminder
+          </button>
+        </div>
+
+        <Field label="Date">
+          <input
+            type="date"
+            className="input"
+            value={date}
+            onChange={(e) => { setDate(e.target.value); setError('') }}
+            disabled={busy}
+          />
+        </Field>
+
+        {isPastDate ? (
+          <p className="flex items-start gap-2 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-700">
+            <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
+            This is a past date, so no reminder will be scheduled or sent.
+          </p>
+        ) : reminderOn ? (
+          alwaysUseTime ? (
+            <p className="flex items-start gap-2 rounded-2xl bg-brand-50 px-3.5 py-2.5 text-xs font-medium text-brand-700">
+              <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
+              Reminder time: <span className="font-bold">{formatTimeLabel(effectiveTime)}</span>
+              {isValidReminderTime(savedPreferred) ? ' (your saved time)' : ' (saved for future entries)'}
+            </p>
+          ) : (
+            <Field label="Reminder time" hint="Reminders arrive at this time 2 days and 1 day before the date.">
+              <input
+                type="time"
+                className="input"
+                value={time}
+                onChange={(e) => { setTime(e.target.value); setError('') }}
+                disabled={busy}
+              />
+            </Field>
+          )
+        ) : (
+          <p className="rounded-2xl bg-ink-50 px-3.5 py-2.5 text-xs font-medium text-ink-500">
+            Reminder is off. This entry will only be pinned to the calendar.
+          </p>
+        )}
+
+        <div className="mt-1 flex flex-wrap items-center gap-3">
+          {reminderOn && (
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-700 sm:text-sm">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-brand-500"
+                checked={alwaysUseTime}
+                onChange={(e) => setAlwaysUseTime(e.target.checked)}
+                disabled={busy}
+              />
+              Always use this time
+            </label>
+          )}
+          <div className="ml-auto flex gap-3">
+            <button type="button" className="btn-ghost" onClick={onCancel} disabled={busy}>Cancel</button>
+            <button type="submit" className="btn-primary" disabled={!canSave}>
+              {busy ? 'Saving…' : 'Pin entry'}
+            </button>
+          </div>
+        </div>
+      </form>
+
+      {pickerOpen && (
+        <EmojiPicker
+          selected={emoji}
+          onSelect={(value) => { setEmoji(value); setPickerOpen(false) }}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
+    </>
   )
 }

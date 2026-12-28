@@ -25,6 +25,15 @@ export function formatDate(iso: string) {
   return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
+/** Formats a 24-hour HH:MM time as a friendly 12-hour label, e.g. 09:30 -> 9:30 AM. */
+export function formatTimeLabel(time?: string) {
+  if (!time) return ''
+  const [h, m] = time.split(':').map(Number)
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return time
+  const suffix = h >= 12 ? 'PM' : 'AM'
+  return `${h % 12 || 12}:${pad(m)} ${suffix}`
+}
+
 export function petAge(birth: string) {
   if (!birth) return 'Age not set'
   const [y, m, d] = birth.split('-').map(Number)
