@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { Eye, EyeOff, Lock, Mail, MapPin, Phone, ShieldCheck, Syringe, User, Cloud } from 'lucide-react'
-import Logo from '../components/Logo'
 import CollarTag from '../components/CollarTag'
 import Field from '../components/Field'
 import ForgotPasswordFlow from '../components/ForgotPasswordFlow'
@@ -88,17 +87,23 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
   )
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
-      <aside className="relative hidden overflow-hidden bg-ink-900 px-12 py-10 text-white lg:flex lg:flex-col">
-        <Logo light />
-        <div className="relative z-10 mt-auto max-w-md pb-6">
-          <h2 className="animate-fade-up text-4xl font-extrabold leading-tight">Everything your pet needs, one tap away.</h2>
+    <div className="grid lg:grid-cols-[1fr_1.1fr]">
+      <aside className="relative hidden overflow-hidden bg-ink-900 px-12 py-8 text-white lg:block">
+        <div className="relative z-10 mx-auto max-w-md">
+          <h2 className="animate-fade-up text-4xl font-extrabold leading-tight">{mode === 'login' ? 'Your pet’s care, right where you left it.' : 'A few details now, a safer pet from today.'}</h2>
           <ul className="mt-8 space-y-4 text-ink-300">
-            {[
-              [Syringe, 'Track every vaccine and never miss a booster'],
-              [ShieldCheck, 'Collar QR that shows your contact details in an emergency'],
-              [Cloud, 'Your records are saved to your account and sync across devices'],
-            ].map(([Icon, text], i) => {
+            {(mode === 'login'
+              ? [
+                  [Syringe, 'Check which booster is due next'],
+                  [ShieldCheck, 'Keep the contact details on your tag up to date'],
+                  [Cloud, 'Pick up on any device with the same account'],
+                ]
+              : [
+                  [User, 'Create your account with your name, phone and city'],
+                  [Syringe, 'Add your pet and its vaccine dates'],
+                  [ShieldCheck, 'Download the QR tag and fix it to the collar'],
+                ]
+            ).map(([Icon, text], i) => {
               const I = Icon as typeof Syringe
               return (
                 <li key={String(text)} className="flex animate-fade-up items-center gap-3" style={{ animationDelay: `${300 + i * 120}ms` }}>
@@ -109,15 +114,25 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
             })}
           </ul>
         </div>
-        <div className="pointer-events-none absolute -right-6 top-0 scale-90">
+        <div className="pointer-events-none mt-8 flex justify-center">
           <CollarTag />
         </div>
+        {mode === 'signup' && (
+          <div className="relative mx-auto mt-10 max-w-md rounded-2xl border border-white/15 p-6">
+            <h3 className="text-lg font-bold">Keep these handy</h3>
+            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-ink-300">
+              <li>A phone number someone can reach you on</li>
+              <li>Your pet’s name and type</li>
+              <li>Past vaccine dates, if you have them</li>
+              <li>Your vet’s details for emergencies</li>
+            </ul>
+          </div>
+        )}
         <span className="pointer-events-none absolute -bottom-32 -left-32 h-80 w-80 rounded-full bg-brand-500/20 blur-3xl" />
       </aside>
 
-      <main className="flex items-center justify-center px-4 py-10 sm:px-8">
+      <main className="flex items-start justify-center px-4 py-8 sm:px-8">
         <div className="w-full max-w-md animate-fade-up">
-          <div className="mb-8 lg:hidden"><Logo /></div>
           {forgotOpen ? (
             <ForgotPasswordFlow initialEmail={form.email.trim()} onBack={() => setForgotOpen(false)} backLabel="Back to log in" />
           ) : (
