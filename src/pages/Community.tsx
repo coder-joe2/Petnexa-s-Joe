@@ -31,7 +31,7 @@ export default function Community() {
 
   return (
     <div className="container-x py-10">
-      <div className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 sm:pb-0" role="tablist" aria-label="Community sections">
+      <div className="mb-6 flex flex-wrap items-center gap-2" role="tablist" aria-label="Community sections">
         {sections.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
@@ -41,11 +41,11 @@ export default function Community() {
             aria-selected={activeTab === key}
             aria-controls={`community-panel-${key}`}
             onClick={() => setTab(key)}
-            className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold transition min-[360px]:px-4 ${
+            className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold transition min-[360px]:px-4 ${
               activeTab === key ? 'bg-ink-900 text-white shadow' : 'bg-white text-ink-700 ring-1 ring-ink-100 hover:ring-ink-300'
             }`}
           >
-            <Icon className="hidden h-4 w-4 min-[390px]:block" />
+            <Icon className="h-4 w-4 shrink-0" />
             {label}
           </button>
         ))}
