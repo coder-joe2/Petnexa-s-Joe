@@ -2,7 +2,7 @@ import type { Vaccine } from '../types'
 
 export const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36)
 
-export const dataKey = (userId: string) => `petnexa:data:${userId}`
+export const dataKey = (userId: string) => `vetzora:data:${userId}`
 
 const pad = (n: number) => String(n).padStart(2, '0')
 

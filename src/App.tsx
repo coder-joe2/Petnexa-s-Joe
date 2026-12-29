@@ -23,6 +23,7 @@ import Profile from './pages/Profile'
 import PublicPet from './pages/PublicPet'
 import Admin from './pages/Admin'
 import TempPassword from './pages/TempPassword'
+import PrivacyPolicy from './pages/PrivacyPolicy'
 
 function Shell() {
   const { route, go, replace } = useRoute()
@@ -50,21 +51,22 @@ function Shell() {
     admin: <Admin />,
     login: <AddPet onNavigate={go} />,
     register: <AddPet onNavigate={go} />,
+    'privacy-policy': <PrivacyPolicy />,
   }
 
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar route={shellRoute} onNavigate={go} />
-      <main key={shellRoute} className={`flex-1 animate-fade-in lg:pb-0 ${shellRoute === 'profile' ? '' : 'pb-24'}`}>{pages[shellRoute]}</main>
-      <Footer />
+      <main key={shellRoute} className="flex-1 animate-fade-in pb-[calc(10rem_+_env(safe-area-inset-bottom))] lg:pb-24">{pages[shellRoute]}</main>
+      <Footer reserveChatSpace />
       <BottomNav route={shellRoute} onNavigate={go} />
       <CartDrawer />
-      <ChatWidget hidden={shellRoute === 'profile'} />
+      <ChatWidget />
     </div>
   )
 }
 
-const PUBLIC_ROUTES: Route[] = ['home', 'features', 'about']
+const PUBLIC_ROUTES: Route[] = ['home', 'features', 'about', 'privacy-policy']
 
 function PublicShell() {
   const { route, go, replace } = useRoute()
@@ -80,18 +82,22 @@ function PublicShell() {
     home: <Home onNavigate={go} />,
     features: <Features onNavigate={go} />,
     about: <About onNavigate={go} />,
+    'privacy-policy': <PrivacyPolicy />,
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className={`flex flex-col ${isPublic ? '' : 'min-h-screen'}`}>
       <Navbar route={route} onNavigate={go} />
-      <main key={route} className="flex-1 animate-fade-in">
+      <main
+        key={route}
+        className="flex flex-1 flex-col animate-fade-in"
+      >
         {isPublic
           ? publicPages[route]
           : <Auth key={isLogin ? 'login' : 'signup'} initialMode={isLogin ? 'login' : 'signup'} />}
       </main>
-      <Footer />
-      {/* Hide the floating Ask Petnexa button on Login/Register (all Auth pages). */}
+      <Footer flush reserveChatSpace={isPublic} />
+      {/* Hide the floating Ask Vetzora button on Login/Register (all Auth pages). */}
       {isPublic && <ChatWidget />}
     </div>
   )

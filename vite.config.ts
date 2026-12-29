@@ -15,7 +15,7 @@ const versionInfo = {
 // running app fetches this file with cache disabled to detect new deployments.
 function versionManifest(): Plugin {
   return {
-    name: 'petnexa-version-manifest',
+    name: 'vetzora-version-manifest',
     generateBundle() {
       this.emitFile({
         type: 'asset',

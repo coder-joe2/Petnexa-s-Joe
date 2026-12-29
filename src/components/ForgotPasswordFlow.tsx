@@ -149,7 +149,7 @@ export default function ForgotPasswordFlow({ initialEmail = '', onBack, backLabe
         {step === 'email' ? 'Reset your password' : step === 'otp' ? 'Enter your OTP' : 'Choose a new password'}
       </h1>
       <p className="mt-1.5 text-ink-500">
-        {step === 'email' && 'Enter the email linked to your PetNexa account and we’ll send a 6-digit verification code.'}
+        {step === 'email' && 'Enter the email linked to your Vetzora account and we’ll send a 6-digit verification code.'}
         {step === 'otp' && <>We sent a 6-digit code to <span className="font-semibold text-ink-800">{email}</span>. It expires in 10 minutes.</>}
         {step === 'password' && 'Your OTP is verified. Set a new password to continue straight to Add Pet.'}
       </p>

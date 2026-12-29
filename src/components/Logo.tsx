@@ -1,12 +1,15 @@
-import { PawPrint } from 'lucide-react'
+import logoDark from '../assets/vetzora-logo-dark.png'
+import logoLight from '../assets/vetzora-logo-light.png'
 
-export default function Logo({ light = false }: { light?: boolean }) {
+export default function Logo({ light = false, className = 'h-9' }: { light?: boolean; className?: string }) {
   return (
-    <span className="inline-flex items-center gap-2.5">
-      <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-500 text-white shadow-lg shadow-brand-500/30">
-        <PawPrint className="h-5 w-5" />
-      </span>
-      <span className={`font-display text-xl font-extrabold ${light ? 'text-white' : 'text-ink-900'}`}>Petnexa</span>
+    <span className={`inline-flex shrink-0 items-center ${className}`}>
+      <img
+        src={light ? logoLight : logoDark}
+        alt="Vetzora"
+        className="h-full w-auto select-none"
+        draggable={false}
+      />
     </span>
   )
 }

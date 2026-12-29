@@ -55,23 +55,23 @@ function sendWelcomeEmail(user) {
   const text = [
     `Hi ${firstName},`,
     '',
-    'Welcome to PetNexa! We are delighted to have you and your furry family with us.',
+    'Welcome to Vetzora! We are delighted to have you and your furry family with us.',
     '',
-    'Your account is ready. You can now add and manage your pets, track their vaccinations, create an emergency collar QR, and explore everything PetNexa has to offer.',
+    'Your account is ready. You can now add and manage your pets, track their vaccinations, create an emergency collar QR, and explore everything Vetzora has to offer.',
     '',
     'Have a wonderful time with your pets!',
-    'The PetNexa Team',
+    'The Vetzora Team',
   ].join('\n')
   const html = `
     <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #16383f;">
-      <h2 style="color: #ea580c;">Welcome to PetNexa!</h2>
+      <h2 style="color: #ea580c;">Welcome to Vetzora!</h2>
       <p>Hi ${escapeHtml(firstName)},</p>
-      <p>We are delighted to welcome you to PetNexa.</p>
-      <p>Your account is ready. You can now <strong>add and manage your pets</strong>, track their vaccinations, create an emergency collar QR, and explore everything PetNexa has to offer.</p>
-      <p>Have a wonderful time with your pets!<br />The PetNexa Team</p>
+      <p>We are delighted to welcome you to Vetzora.</p>
+      <p>Your account is ready. You can now <strong>add and manage your pets</strong>, track their vaccinations, create an emergency collar QR, and explore everything Vetzora has to offer.</p>
+      <p>Have a wonderful time with your pets!<br />The Vetzora Team</p>
     </div>
   `
-  void sendEmail(user.email, 'Welcome to PetNexa!', text, html).catch((err) => {
+  void sendEmail(user.email, 'Welcome to Vetzora!', text, html).catch((err) => {
     console.error(`[welcome-email] Could not send welcome email to ${user.email}:`, err?.message ?? err)
   })
 }
@@ -191,13 +191,13 @@ r.post('/firebase', async (req, res) => {
       }
     }
 
-    if (user?.blocked) return res.status(403).json({ error: 'This account is blocked. Contact the PetNexa team.' })
+    if (user?.blocked) return res.status(403).json({ error: 'This account is blocked. Contact the Vetzora team.' })
 
     if (user) {
       if (isPasswordSignIn) {
         if (user.passwordHash) {
           // Keep the local password in sync with custom reset/change-password flows so an
-          // old Firebase password can never bypass a reset done inside PetNexa.
+          // old Firebase password can never bypass a reset done inside Vetzora.
           const matches = await bcrypt.compare(password, user.passwordHash)
           if (!matches) return res.status(401).json({ error: 'Incorrect password. Try again.' })
         } else {
@@ -226,7 +226,7 @@ r.post('/firebase', async (req, res) => {
         const passwordIssue = validatePassword(password)
         if (passwordIssue) return res.status(400).json({ error: passwordIssue })
       }
-      const profileName = cleanText(name, 80) || cleanText(decoded.name, 80) || email.split('@')[0] || 'PetNexa user'
+      const profileName = cleanText(name, 80) || cleanText(decoded.name, 80) || email.split('@')[0] || 'Vetzora user'
       user = await User.create({
         name: profileName,
         email,
@@ -276,7 +276,7 @@ r.post('/login', async (req, res) => {
   if (!(await bcrypt.compare(password ?? '', user.passwordHash))) {
     return res.status(401).json({ error: 'Incorrect password. Try again.' })
   }
-  if (user.blocked) return res.status(403).json({ error: 'This account is blocked. Contact the PetNexa team.' })
+  if (user.blocked) return res.status(403).json({ error: 'This account is blocked. Contact the Vetzora team.' })
   res.json({ token: signToken(String(user._id), user.tokenVersion ?? 0), user: withRole(toClient(user)) })
 })
 
@@ -316,24 +316,24 @@ r.post('/forgot-password', forgotLimiter, async (req, res) => {
     const text = [
       `Hi ${firstName},`,
       '',
-      `Your PetNexa password reset OTP is: ${otp}`,
+      `Your Vetzora password reset OTP is: ${otp}`,
       '',
       'This code expires in 10 minutes. If you did not request a password reset, you can safely ignore this email.',
       '',
-      'The PetNexa Team',
+      'The Vetzora Team',
     ].join('\n')
     const html = `
       <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #16383f;">
-        <h2 style="color: #ea580c;">Your PetNexa password reset code</h2>
+        <h2 style="color: #ea580c;">Your Vetzora password reset code</h2>
         <p>Hi ${escapeHtml(firstName)},</p>
         <p style="font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #16383f;">${otp}</p>
         <p>This code expires in <strong>10 minutes</strong>. If you did not request a password reset, you can safely ignore this email.</p>
-        <p>The PetNexa Team</p>
+        <p>The Vetzora Team</p>
       </div>
     `
 
     try {
-      await sendEmail(user.email, 'Your PetNexa password reset code', text, html)
+      await sendEmail(user.email, 'Your Vetzora password reset code', text, html)
     } catch {
       // Remove the stored OTP so the user can retry immediately after a mail failure.
       await PasswordResetOtp.deleteOne({ _id: record._id }).catch(() => {})
@@ -377,7 +377,7 @@ r.post('/reset-password', resetLimiter, async (req, res) => {
     if (result.error) return res.status(result.status).json({ error: result.error })
     const { user, record } = result
 
-    if (user.blocked) return res.status(403).json({ error: 'This account is blocked. Contact the PetNexa team.' })
+    if (user.blocked) return res.status(403).json({ error: 'This account is blocked. Contact the Vetzora team.' })
     user.passwordHash = await bcrypt.hash(next, 10)
     user.mustChangePassword = false
     // Invalidate old sessions; the response below issues a fresh token for this login.

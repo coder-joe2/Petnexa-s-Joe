@@ -1,8 +1,8 @@
 import type { AppNotification, Pet, Vaccine } from '../types'
 import { formatDate, todayISO } from './utils'
 
-const STORAGE_PREFIX = 'petnexa:notifications:'
-const REMINDER_TIME_PREFIX = 'petnexa:reminder-time:'
+const STORAGE_PREFIX = 'vetzora:notifications:'
+const REMINDER_TIME_PREFIX = 'vetzora:reminder-time:'
 const MAX_STORED = 80
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -113,14 +113,14 @@ export function ensureWelcomeNotification(userId: string): AppNotification[] {
   const welcome: AppNotification = {
     id: 'welcome',
     kind: 'welcome',
-    title: 'Welcome to PetNexa!',
+    title: 'Welcome to Vetzora!',
     message: 'Add your pet to start tracking vaccines and emergency QR tags.',
     createdAt: new Date().toISOString(),
   }
   const next = [welcome, ...existing]
   saveNotifications(userId, next)
   try {
-    window.dispatchEvent(new CustomEvent('petnexa:notifications-updated', { detail: { userId } }))
+    window.dispatchEvent(new CustomEvent('vetzora:notifications-updated', { detail: { userId } }))
   } catch { /* ignore */ }
   return next
 }
@@ -242,7 +242,7 @@ export function getNotificationRegistration(): Promise<ServiceWorkerRegistration
       .then((registration) => {
         const periodic = (registration as ServiceWorkerRegistration & { periodicSync?: PeriodicSyncLike }).periodicSync
         if (periodic?.register) {
-          periodic.register('petnexa-reminders', { minInterval: 15 * 60 * 1000 }).catch(() => {})
+          periodic.register('vetzora-reminders', { minInterval: 15 * 60 * 1000 }).catch(() => {})
         }
         return registration
       })

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-export const ROUTES = ['home', 'features', 'about', 'addpet', 'vaccination', 'emergency', 'community', 'store', 'analyzer', 'profile', 'admin', 'login', 'register'] as const
+export const ROUTES = ['home', 'features', 'about', 'addpet', 'vaccination', 'emergency', 'community', 'store', 'analyzer', 'profile', 'admin', 'login', 'register', 'privacy-policy'] as const
 export type Route = (typeof ROUTES)[number]
 
-const KEY_FIELD = '__petnexaRouteKey'
-const URL_FIELD = '__petnexaRouteUrl'
-const SCROLL_KEY = 'petnexa:scroll-positions'
+const KEY_FIELD = '__vetzoraRouteKey'
+const URL_FIELD = '__vetzoraRouteUrl'
+const SCROLL_KEY = 'vetzora:scroll-positions'
 const ROUTE_SET = new Set<string>(ROUTES)
 
 type HistoryState = { [KEY_FIELD]?: string; [URL_FIELD]?: string; scrollY?: number } & Record<string, unknown>

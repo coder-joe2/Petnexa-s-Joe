@@ -8,7 +8,7 @@ declare const __APP_BUILD_ID__: string
 const BUILD_ID = typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__ : ''
 const BASE_URL = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`
 const VERSION_URL = `${BASE_URL}version.json`
-const RELOAD_GUARD_KEY = 'petnexa:version-reload'
+const RELOAD_GUARD_KEY = 'vetzora:version-reload'
 const RELOAD_GUARD_WINDOW_MS = 5 * 60 * 1000
 const CHECK_INTERVAL_MS = 5 * 60 * 1000
 const FETCH_TIMEOUT_MS = 10 * 1000

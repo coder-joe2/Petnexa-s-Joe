@@ -17,7 +17,7 @@ const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
 ]
 const ADMIN_TAB: { key: Tab; label: string; icon: LucideIcon } = { key: 'admin', label: 'Admin', icon: Shield }
 
-const TAB_KEY_PREFIX = 'petnexa:profile-tab:'
+const TAB_KEY_PREFIX = 'vetzora:profile-tab:'
 
 function isTab(value: unknown): value is Tab {
   return value === 'overview' || value === 'account' || value === 'security' || value === 'admin'
@@ -111,7 +111,7 @@ export default function Profile({ onNavigate }: { onNavigate: (r: Route) => void
   }
 
   return (
-    <div className="container-x pb-24 pt-6 sm:pt-10 lg:pb-0">
+    <div className="container-x pt-6 sm:pt-10">
       <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6">
         <aside className="card animate-fade-up p-4 lg:sticky lg:top-24 lg:self-start">
           <div className="flex items-center gap-3 lg:flex-col lg:items-stretch">

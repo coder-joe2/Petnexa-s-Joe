@@ -32,7 +32,7 @@ export function useCartOptional() {
 }
 
 export function CartProvider({ userId, children }: { userId: string; children: ReactNode }) {
-  const [raw, setRaw] = useLocalStorage<CartLine[]>(`petnexa:cart:${userId}`, [])
+  const [raw, setRaw] = useLocalStorage<CartLine[]>(`vetzora:cart:${userId}`, [])
   const [open, setOpen] = useState(false)
   const products = useProducts()
 

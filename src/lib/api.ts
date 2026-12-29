@@ -2,7 +2,7 @@
 // Local dev default is http://localhost:4000/api. For the live site set VITE_API_URL.
 
 const BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:4000/api').replace(/\/+$/, '')
-const TOKEN_KEY = 'petnexa:token'
+const TOKEN_KEY = 'vetzora:token'
 const REQUEST_TIMEOUT_MS = 20000
 
 export class ApiError extends Error {

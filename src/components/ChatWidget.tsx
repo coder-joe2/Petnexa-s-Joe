@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { AlertTriangle, Expand, Loader2, PawPrint, Send, Shrink, X } from 'lucide-react'
 import { api, errorText } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
@@ -13,7 +13,7 @@ const MAX_MESSAGE_CHARS = 1500
 const MAX_SENT_HISTORY = 20
 const LOGIN_PROMPT = 'Kindly create an account or login.'
 const STARTERS = [
-  'What can PetNexa do?',
+  'What can Vetzora do?',
   'How does the vaccination tracker work?',
   'How does the emergency QR tag work?',
 ]
@@ -29,6 +29,8 @@ export default function ChatWidget({ hidden = false }: { hidden?: boolean }) {
   const nextId = useRef(1)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+
+  const hasUser = Boolean(user)
 
   useEffect(() => {
     if (!open) return
@@ -119,28 +121,54 @@ export default function ChatWidget({ hidden = false }: { hidden?: boolean }) {
     send()
   }
 
+  const toggleOpen = () => {
+    if (open) {
+      setOpen(false)
+      setExpanded(false)
+      return
+    }
+    setExpanded(false)
+    if (!user) setError(LOGIN_PROMPT)
+    setOpen(true)
+  }
+
   const canRetry = !loading && messages.length > 0 && messages[messages.length - 1].role === 'user'
 
   if (hidden) return null
+
+  const panelStyle: CSSProperties | undefined = expanded
+    ? undefined
+    : {
+        width: 'min(380px, calc(100vw - 24px))',
+        height: 'min(560px, calc(100dvh - 12rem))',
+      }
+
+  const panelPosition = hasUser
+    ? 'bottom-[calc(10.5rem_+_env(safe-area-inset-bottom))] right-4 lg:bottom-24 lg:right-6'
+    : 'bottom-24 right-4 lg:right-6'
+  const buttonPosition = hasUser
+    ? 'bottom-[calc(5rem_+_env(safe-area-inset-bottom))] right-4 lg:bottom-6 lg:right-6'
+    : 'bottom-6 right-4 lg:right-6'
 
   return (
     <>
       {open && (
         <section
-          id="petnexa-chat-panel"
+          id="vetzora-chat-panel"
           role="dialog"
-          aria-label="PetNexa Assistant help chat"
+          aria-label="Vetzora Assistant help chat"
+          style={panelStyle}
           className={expanded
             ? 'fixed inset-0 z-50 flex min-h-0 animate-fade-in flex-col overflow-hidden bg-white shadow-2xl'
-            : `fixed inset-x-3 z-40 flex min-h-0 animate-sheet flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-2xl sm:inset-x-auto sm:right-5 sm:w-[380px] ${user ? 'bottom-[10.5rem] h-[min(560px,calc(100vh-12.5rem))] lg:bottom-24 lg:h-[min(560px,calc(100vh-8rem))]' : 'bottom-[5.5rem] h-[min(560px,calc(100vh-8rem))] sm:bottom-24'}`}
+            : `fixed z-50 flex min-h-0 animate-fade-in flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-2xl ${panelPosition}`}
         >
           <header className="flex items-center gap-3 border-b border-ink-100 bg-white px-4 py-3.5">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-500 text-white shadow-md shadow-brand-500/25">
               <PawPrint className="h-5 w-5" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-display text-base font-extrabold leading-tight">PetNexa Assistant</p>
-              <p className="truncate text-[11px] text-ink-500">Answers PetNexa questions only</p>
+              <p className="truncate font-display text-base font-extrabold leading-tight">Vetzora Assistant</p>
+              <p className="truncate text-[11px] text-ink-500">Answers Vetzora questions only</p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <button
@@ -172,7 +200,7 @@ export default function ChatWidget({ hidden = false }: { hidden?: boolean }) {
                 <PawPrint className="h-4 w-4" />
               </span>
               <p className="max-w-[85%] rounded-2xl rounded-tl-md border border-ink-100 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-ink-800 shadow-sm">
-                Hi! I&rsquo;m the PetNexa Assistant. Ask me anything about PetNexa&rsquo;s features, like the vaccination tracker, emergency QR tag, pet store, community, or AI analyzer.
+                Hi! I&rsquo;m the Vetzora Assistant. Ask me anything about Vetzora&rsquo;s features, like the vaccination tracker, emergency QR tag, pet store, community, or AI analyzer.
               </p>
             </div>
 
@@ -246,8 +274,8 @@ export default function ChatWidget({ hidden = false }: { hidden?: boolean }) {
               className="input min-w-0 flex-1 rounded-xl"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about PetNexa…"
-              aria-label="Message PetNexa Assistant"
+              placeholder="Ask about Vetzora…"
+              aria-label="Message Vetzora Assistant"
               maxLength={MAX_MESSAGE_CHARS}
               autoComplete="off"
             />
@@ -261,29 +289,20 @@ export default function ChatWidget({ hidden = false }: { hidden?: boolean }) {
             </button>
           </form>
           <p className="border-t border-ink-100 bg-ink-50/60 px-4 py-2 text-center text-[10px] leading-relaxed text-ink-500">
-            Only PetNexa questions are answered. This chat cannot change your account or data.
+            Only Vetzora questions are answered. This chat cannot change your account or data.
           </p>
         </section>
       )}
 
       <button
         type="button"
-        onClick={() => {
-          if (open) {
-            setOpen(false)
-            setExpanded(false)
-            return
-          }
-          setExpanded(false)
-          if (!user) setError(LOGIN_PROMPT)
-          setOpen(true)
-        }}
-        aria-label={open ? 'Close PetNexa Assistant chat' : 'Open PetNexa Assistant chat'}
+        onClick={toggleOpen}
+        aria-label={open ? 'Close Vetzora Assistant chat' : 'Open Vetzora Assistant chat'}
         aria-expanded={open}
-        aria-controls="petnexa-chat-panel"
+        aria-controls="vetzora-chat-panel"
         aria-haspopup="dialog"
-        title={open ? 'Close chat' : 'Ask PetNexa'}
-        className={`group fixed right-5 z-40 grid h-14 w-14 place-items-center rounded-2xl bg-brand-500 text-white shadow-xl shadow-brand-500/35 transition duration-200 hover:-translate-y-0.5 hover:bg-brand-600 active:scale-95 ${user ? 'bottom-[calc(6rem+env(safe-area-inset-bottom))] lg:bottom-5' : 'bottom-5'}`}
+        title={open ? 'Close chat' : 'Ask Vetzora'}
+        className={`group fixed z-40 grid h-14 w-14 place-items-center rounded-2xl bg-brand-500 text-white shadow-xl shadow-brand-500/35 transition duration-200 hover:bg-brand-600 active:scale-95 ${buttonPosition}`}
       >
         {open ? <X className="h-6 w-6" /> : <PawPrint className="h-6 w-6" />}
       </button>

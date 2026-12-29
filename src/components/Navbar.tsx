@@ -39,7 +39,7 @@ function PublicNavbar({ route, onNavigate }: Props) {
   return (
     <header className="sticky top-0 z-40 border-b border-ink-100 bg-white/85 backdrop-blur-lg">
       <div className="container-x flex h-16 items-center justify-between gap-2 sm:gap-4">
-        <button onClick={() => onNavigate('home')} aria-label="Petnexa home">
+        <button onClick={() => onNavigate('home')} aria-label="Vetzora home">
           <Logo />
         </button>
 
@@ -141,7 +141,7 @@ function AuthedNavbar({ route, onNavigate }: Props) {
   return (
     <header className="sticky top-0 z-40 border-b border-ink-100 bg-white/85 backdrop-blur-lg">
       <div className="container-x flex h-16 items-center justify-between gap-4">
-        <button onClick={() => onNavigate('addpet')} aria-label="Petnexa home">
+        <button onClick={() => onNavigate('addpet')} aria-label="Vetzora home">
           <Logo />
         </button>
 

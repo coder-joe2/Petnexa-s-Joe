@@ -66,7 +66,7 @@ function TagEditor({ pet }: { pet: Pet }) {
     if (!canvas) return
     const a = document.createElement('a')
     a.href = canvas.toDataURL('image/png')
-    a.download = `${pet.name}-petnexa-qr.png`
+    a.download = `${pet.name}-vetzora-qr.png`
     a.click()
     toast('QR image downloaded')
   }

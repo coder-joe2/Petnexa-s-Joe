@@ -3,7 +3,7 @@ import { QRCodeSVG } from 'qrcode.react'
 interface Props { name?: string; sub?: string; value?: string }
 
 /** Decorative swinging collar tag with a scanning line. Used on the home and login screens. */
-export default function CollarTag({ name = 'Bruno', sub = 'Labrador · call Priya', value = 'PETNEXA DEMO TAG' }: Props) {
+export default function CollarTag({ name = 'Bruno', sub = 'Labrador · call Priya', value = 'VETZORA DEMO TAG' }: Props) {
   return (
     <div className="origin-top animate-sway">
       <div className="mx-auto h-10 w-3 rounded-b bg-brand-500" />

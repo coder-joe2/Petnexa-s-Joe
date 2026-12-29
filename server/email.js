@@ -8,10 +8,10 @@ import nodemailer from 'nodemailer'
 
 const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email'
 const RESEND_API_URL = 'https://api.resend.com/emails'
-const DEFAULT_RESEND_FROM = 'PetNexa <onboarding@resend.dev>'
+const DEFAULT_RESEND_FROM = 'Vetzora <onboarding@resend.dev>'
 const SMTP_HOST = 'smtp.gmail.com'
 const SMTP_PORT = 465
-const DEFAULT_FROM_NAME = 'PetNexa'
+const DEFAULT_FROM_NAME = 'Vetzora'
 
 function getBrevoConfig() {
   const apiKey = (process.env.BREVO_API_KEY ?? '').trim()

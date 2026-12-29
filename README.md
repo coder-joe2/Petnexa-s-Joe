@@ -1,4 +1,4 @@
-# Petnexa
+# Vetzora
 
 Pet vaccination tracker with a vaccine calendar, emergency collar QR (dynamic link), pet store, AI emotion analyzer and community.
 
@@ -29,7 +29,7 @@ Copy `server/.env.example` to `server/.env` (never commit it). The database and 
 | `JWT_SECRET` | Optional signing secret for login tokens; if empty, one is derived from the DB password |
 | `FIREBASE_PROJECT_ID` | Firebase project used to verify Firebase ID tokens (default `petnexa-s`) |
 | `GEMINI_API_KEY_ANALYZER` | Pet video emotion analysis |
-| `GEMINI_API_KEY_CHAT` | PetNexa-only help chat |
+| `GEMINI_API_KEY_CHAT` | Vetzora-only help chat |
 | `GEMINI_VIDEO_MODEL`, `GEMINI_CHAT_MODEL` | Optional model overrides (default `gemini-3.5-flash-lite`) |
 | `FRONTEND_ORIGIN` | Optional comma-separated allowed site origins |
 | `EMAIL_USER` | Gmail address used to send email via `smtp.gmail.com:465` |
@@ -48,7 +48,7 @@ npm install
 npm start
 ```
 
-You should see `MongoDB connected` and `Petnexa API running on http://localhost:4000`. The starter community posts and litter alerts are inserted on the first run only.
+You should see `MongoDB connected` and `Vetzora API running on http://localhost:4000`. The starter community posts and litter alerts are inserted on the first run only.
 
 Terminal 2 — website, from the project root:
 
@@ -94,7 +94,7 @@ The shopping cart still lives only in the browser.
 - `POST /api/auth/forgot-password`, `POST /api/auth/verify-otp`, `POST /api/auth/reset-password` (Gmail OTP reset with 10-minute expiry, rate limits, hashed single-use OTPs and auto-login)
 - `PATCH /api/auth/profile`, `POST /api/auth/change-password`, `DELETE /api/auth/account`
 
-New accounts receive a "Welcome to PetNexa!" email after signup; a failed email never blocks the Add Pet page. Password changes and resets rotate the user's token version so old login tokens are rejected.
+New accounts receive a "Welcome to Vetzora!" email after signup; a failed email never blocks the Add Pet page. Password changes and resets rotate the user's token version so old login tokens are rejected.
 - `GET/POST /api/pets`, `PATCH/DELETE /api/pets/:id`
 - `GET/POST /api/vaccines`, `PATCH/DELETE /api/vaccines/:id`
 - `GET/POST /api/posts`, `POST /api/posts/:id/like`, `POST /api/posts/:id/comments`
@@ -103,18 +103,18 @@ New accounts receive a "Welcome to PetNexa!" email after signup; a failed email 
 - `GET /api/health`
 - `POST /api/ai/analyze-video`, `POST /api/ai/chat` (login required)
 
-Logins return a 30-day JWT which the browser keeps in `localStorage` under `petnexa:token` and sends as `Authorization: Bearer <token>`. Account deletion removes the user's pets, vaccines and user record.
+Logins return a 30-day JWT which the browser keeps in `localStorage` under `vetzora:token` and sends as `Authorization: Bearer <token>`. Account deletion removes the user's pets, vaccines and user record.
 
 ## Collar QR
 
-The QR holds a link like `https://your-site/petNexa/#/pet/a1b2c3d4e5f6`. The link never changes. Anyone who scans it sees the latest details saved from the Emergency QR page, without logging in. Generate the QR from the deployed site, not from localhost.
+The QR holds a link like `https://your-site/Petnexa-s-Joe/#/pet/a1b2c3d4e5f6`. The link never changes. Anyone who scans it sees the latest details saved from the Emergency QR page, without logging in. Generate the QR from the deployed site, not from localhost.
 
 ## AI features (Google Gemini)
 
 Two separate Google AI Studio keys power two separate features. Both are read **only on the Node server** and are never sent to the browser.
 
 - **AI Analyzer** (`/analyzer`): upload an MP4, MOV or WebM pet video (up to 25 MB, ideally 10 to 30 seconds with one pet in frame), optionally add a question or instruction about the clip, and press Analyze video. The result is written in a fun, witty, social-media-friendly tone while staying accurate about visible behaviour; replies match the input language (English, Tamil script, or Tanglish; empty prompts default to English) and answer the prompt directly. The page shows whether a pet was detected, the most likely mood, a confidence score, the prompt answer, intensity scores for Happy / Excited / Playful / Relaxed / Scared / Stressed with visible evidence, body-language cues, activities, and practical advice. It is an AI estimate, not a veterinary diagnosis.
-- **PetNexa Assistant** (floating paw button, bottom-right on every page after login): opens a text-only chat that answers questions about PetNexa only. It refuses unrelated requests and cannot perform actions in the app; it explains which page or steps the user can take instead.
+- **Vetzora Assistant** (floating paw button, bottom-right on every page after login): opens a text-only chat that answers questions about Vetzora only. It refuses unrelated requests and cannot perform actions in the app; it explains which page or steps the user can take instead.
 
 API endpoints (JWT login required, rate-limited per IP):
 
@@ -152,7 +152,7 @@ src/
   lib/publicPets.ts         public QR pet lookup
   context/                  Auth, Pet (pets + vaccines), Cart, Toast
   components/VaccineCalendar.tsx   curved calendar with syringes on upcoming dates
-  components/ChatWidget.tsx        floating PetNexa Assistant chat button and panel
+  components/ChatWidget.tsx        floating Vetzora Assistant chat button and panel
   components/VersionUpdater.tsx    checks version.json and auto-reloads stale tabs
   pages/                    Auth, Home, Vaccination, EmergencyQR, PublicPet, Community, Store, AIAnalyzer, Profile
 ```

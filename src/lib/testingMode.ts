@@ -2,8 +2,8 @@ import { SEED_ALERTS, SEED_POSTS } from '../data'
 import type { EmergencyInfo, LitterAlert, Pet, PetType, Post, PublicPet, User, Vaccine } from '../types'
 
 /** Saved in localStorage in place of a real JWT while the app is in testing mode. */
-export const TEST_TOKEN = 'petnexa:testing-mode'
-const STORAGE_KEY = 'petnexa:testing-data'
+export const TEST_TOKEN = 'vetzora:testing-mode'
+const STORAGE_KEY = 'vetzora:testing-data'
 const TEST_USER_ID = 'test-user'
 
 // Extra fields kept only in the local testing store so public QR details have an update time.
@@ -53,7 +53,7 @@ function createSeedStore(): TestingStore {
     user: {
       id: TEST_USER_ID,
       name: 'Testing User',
-      email: 'testing@petnexa.local',
+      email: 'testing@vetzora.local',
       phone: '9876543210',
       city: 'Salem',
       savedAlerts: [],

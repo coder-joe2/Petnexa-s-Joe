@@ -5,8 +5,8 @@ import type { Pet, User, Vaccine } from '../types'
  * Cached data is only a display hint: Auth/Pet contexts revalidate with the
  * MongoDB API in the background and replace or clear a cache on auth errors.
  */
-const USER_KEY = 'petnexa:cache:user'
-const petsKey = (userId: string) => `petnexa:cache:pets:${userId}`
+const USER_KEY = 'vetzora:cache:user'
+const petsKey = (userId: string) => `vetzora:cache:pets:${userId}`
 
 interface Envelope<T> {
   savedAt: number

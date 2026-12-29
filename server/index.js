@@ -20,4 +20,4 @@ try {
 }
 
 const port = process.env.PORT || 4000
-createApp().listen(port, () => console.log(`Petnexa API running on http://localhost:${port}`))
+createApp().listen(port, () => console.log(`Vetzora API running on http://localhost:${port}`))

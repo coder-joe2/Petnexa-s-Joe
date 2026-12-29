@@ -3,7 +3,7 @@ import { Router } from 'express'
 import multer from 'multer'
 import rateLimit from 'express-rate-limit'
 import { requireAuth } from '../middleware.js'
-import { AiError, MAX_ANALYZE_PROMPT_CHARS, analyzePetVideo, chatAboutPetNexa } from '../gemini.js'
+import { AiError, MAX_ANALYZE_PROMPT_CHARS, analyzePetVideo, chatAboutVetzora } from '../gemini.js'
 
 export const MAX_VIDEO_BYTES = 25 * 1024 * 1024
 export const MAX_MESSAGE_CHARS = 1500
@@ -55,7 +55,7 @@ function resolveVideoMime(file) {
 function normalizeChatMessages(body) {
   const raw = body?.messages
   if (!Array.isArray(raw) || raw.length === 0) {
-    throw new AiError(400, 'Send a question about PetNexa first.')
+    throw new AiError(400, 'Send a question about Vetzora first.')
   }
 
   const messages = []
@@ -72,9 +72,9 @@ function normalizeChatMessages(body) {
     else messages.push({ role, text })
   }
 
-  if (!messages.length) throw new AiError(400, 'Send a question about PetNexa first.')
+  if (!messages.length) throw new AiError(400, 'Send a question about Vetzora first.')
   if (messages[messages.length - 1].role !== 'user') {
-    throw new AiError(400, 'Ask a question about PetNexa to continue.')
+    throw new AiError(400, 'Ask a question about Vetzora to continue.')
   }
   return messages
 }
@@ -116,7 +116,7 @@ r.post('/chat', chatLimiter, async (req, res) => {
   }
 
   try {
-    const reply = await chatAboutPetNexa({ messages })
+    const reply = await chatAboutVetzora({ messages })
     res.json({ reply })
   } catch (err) {
     return fail(res, err)

@@ -52,8 +52,8 @@ export function NotificationProvider({ userId, children }: { userId: string; chi
       const detail = (event as CustomEvent<{ userId?: string }>).detail
       if (!detail?.userId || detail.userId === userId) setNotifications(loadNotifications(userId))
     }
-    window.addEventListener('petnexa:notifications-updated', onUpdated)
-    return () => window.removeEventListener('petnexa:notifications-updated', onUpdated)
+    window.addEventListener('vetzora:notifications-updated', onUpdated)
+    return () => window.removeEventListener('vetzora:notifications-updated', onUpdated)
   }, [userId])
 
   const checkNow = useCallback(() => {
@@ -75,7 +75,7 @@ export function NotificationProvider({ userId, children }: { userId: string; chi
       if (document.visibilityState === 'visible') checkNow()
     }
     const onWorkerMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'PETNEXA_CHECK_REMINDERS') checkNow()
+      if (event.data?.type === 'VETZORA_CHECK_REMINDERS') checkNow()
     }
 
     window.addEventListener('focus', checkNow)

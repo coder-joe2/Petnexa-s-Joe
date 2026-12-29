@@ -425,7 +425,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             .catch(() => {})
             .finally(() => { void signOut(firebaseAuth).catch(() => {}) })
         }
-        try { localStorage.removeItem(`petnexa:cart:${user.id}`) } catch { /* ignore */ }
+        try { localStorage.removeItem(`vetzora:cart:${user.id}`) } catch { /* ignore */ }
         clearNotifications(user.id)
         clearPreferredReminderTime(user.id)
         clearCachedAccount(user.id)
