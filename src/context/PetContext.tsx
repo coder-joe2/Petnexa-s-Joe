@@ -4,6 +4,8 @@ import type { Pet, Vaccine } from '../types'
 import { api, errorText } from '../lib/api'
 import { readCachedPets, writeCachedPets } from '../lib/cache'
 import { getSessionSync } from '../lib/sessionSync'
+import { petWorkspace, workspaceFor } from '../lib/roles'
+import { useAuth } from './AuthContext'
 import { useToast } from './ToastContext'
 
 interface PetContextValue {
@@ -34,19 +36,22 @@ export function usePetsOptional() {
 /** Mount this with key={userId} so data reloads when the account changes. */
 export function PetProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const toast = useToast()
+  const { user } = useAuth()
+  const workspace = workspaceFor(user)
   // Show cached pets and vaccines immediately; refresh them in the background.
   const [initial] = useState(() => readCachedPets(userId))
-  const [pets, setPets] = useState<Pet[]>(initial?.pets ?? [])
-  const [vaccines, setVaccines] = useState<Vaccine[]>(initial?.vaccines ?? [])
+  // Keep both workspaces in memory and in cache so switching roles never loses data.
+  const [allPets, setAllPets] = useState<Pet[]>(initial?.pets ?? [])
+  const [allVaccines, setAllVaccines] = useState<Vaccine[]>(initial?.vaccines ?? [])
   const [loading, setLoading] = useState(initial === null)
-  const petsRef = useRef(pets)
-  const vaccinesRef = useRef(vaccines)
+  const petsRef = useRef(allPets)
+  const vaccinesRef = useRef(allVaccines)
 
   const apply = useCallback((nextPets: Pet[], nextVaccines: Vaccine[]) => {
     petsRef.current = nextPets
     vaccinesRef.current = nextVaccines
-    setPets(nextPets)
-    setVaccines(nextVaccines)
+    setAllPets(nextPets)
+    setAllVaccines(nextVaccines)
     writeCachedPets(userId, nextPets, nextVaccines)
   }, [userId])
 
@@ -101,6 +106,11 @@ export function PetProvider({ userId, children }: { userId: string; children: Re
 
   const fail = (e: unknown) => toast(errorText(e), 'error')
 
+  // Only show the active workspace's profiles and their calendar records.
+  const workspaceByPetId = new Map(allPets.map((pet) => [pet.id, petWorkspace(pet)]))
+  const pets = allPets.filter((pet) => petWorkspace(pet) === workspace)
+  const vaccines = allVaccines.filter((vaccine) => (workspaceByPetId.get(vaccine.petId) ?? 'pet_owner') === workspace)
+
   const value: PetContextValue = {
     pets,
     vaccines,
@@ -108,8 +118,9 @@ export function PetProvider({ userId, children }: { userId: string; children: Re
     addPet: async (pet) => {
       try {
         const created = await api<Pet>('/pets', 'POST', pet)
-        apply([...petsRef.current, created], vaccinesRef.current)
-        return created
+        const saved = { ...created, workspace: created.workspace ?? pet.workspace ?? workspace }
+        apply([...petsRef.current, saved], vaccinesRef.current)
+        return saved
       } catch (e) { fail(e); return null }
     },
 
@@ -119,7 +130,7 @@ export function PetProvider({ userId, children }: { userId: string; children: Re
       apply(optimistic, vaccinesRef.current)
       try {
         const saved = await api<Pet>(`/pets/${id}`, 'PATCH', patch)
-        apply(petsRef.current.map((p) => (p.id === id ? saved : p)), vaccinesRef.current)
+        apply(petsRef.current.map((p) => (p.id === id ? { ...saved, workspace: saved.workspace ?? p.workspace } : p)), vaccinesRef.current)
         return true
       } catch (e) {
         apply(before, vaccinesRef.current)

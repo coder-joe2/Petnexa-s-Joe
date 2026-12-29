@@ -1,15 +1,25 @@
-import type { User } from '../types'
+import type { Pet, SignupRole, User } from '../types'
 import type { Route } from '../hooks/useRoute'
+import { FARM_PET_TYPES } from '../data'
 
-export type Workspace = 'pet_owner' | 'farmer'
+export type Workspace = SignupRole
 
 export const isAdminRole = (user?: User | null) =>
   user?.role === 'admin' || user?.role === 'owner'
 
-export const isFarmer = (user?: User | null) => user?.role === 'farmer'
+/** Active workspace. Admin/owner privilege lives in role and is never overwritten by switching. */
+export const workspaceFor = (user?: User | null): Workspace => {
+  if (user?.accountType === 'farmer' || user?.accountType === 'pet_owner') return user.accountType
+  return user?.role === 'farmer' ? 'farmer' : 'pet_owner'
+}
 
-export const workspaceFor = (user?: User | null): Workspace =>
-  isFarmer(user) ? 'farmer' : 'pet_owner'
+export const isFarmer = (user?: User | null) => workspaceFor(user) === 'farmer'
+
+/** Which workspace a profile belongs to; older records without workspace fall back to their type. */
+export const petWorkspace = (pet: Pick<Pet, 'workspace' | 'type'>): Workspace => {
+  if (pet.workspace === 'farmer' || pet.workspace === 'pet_owner') return pet.workspace
+  return FARM_PET_TYPES.includes(pet.type) && pet.type !== 'Rabbit' ? 'farmer' : 'pet_owner'
+}
 
 /** The first page a signed-in account should open. */
 export const homeRouteFor = (user?: User | null): Route =>

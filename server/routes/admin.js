@@ -2,7 +2,7 @@ import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { Activity, Alert, PasswordResetOtp, Pet, Post, Product, User, Vaccine } from '../models.js'
 import { requireAdmin, requireAuth, requireOwner } from '../middleware.js'
-import { roleOf } from '../roles.js'
+import { accountTypeOf, roleOf } from '../roles.js'
 import { validatePassword } from '../passwordRules.js'
 import { toClient } from '../serialize.js'
 
@@ -26,8 +26,8 @@ r.get('/stats', async (_req, res) => {
 // ---- Users ----
 r.get('/users', async (_req, res) => {
   const users = await User.find().sort({ createdAt: -1 }).limit(1000)
-    .select('name email phone city role blocked createdAt').lean()
-  res.json(users.map((u) => ({ ...toClient(u), role: roleOf(u) })))
+    .select('name email phone city role accountType blocked createdAt').lean()
+  res.json(users.map((u) => ({ ...toClient(u), role: roleOf(u), accountType: accountTypeOf(u) })))
 })
 
 r.post('/users', requireOwner, async (req, res) => {
@@ -39,9 +39,11 @@ r.post('/users', requireOwner, async (req, res) => {
   if (await User.exists({ email })) {
     return res.status(409).json({ error: 'This email already has an account. Change its role in the list.' })
   }
+  const createdRole = role === 'admin' ? 'admin' : role === 'farmer' ? 'farmer' : 'pet_owner'
   await User.create({
     name, email, phone: '', city: '',
-    role: role === 'admin' ? 'admin' : role === 'farmer' ? 'farmer' : 'pet_owner',
+    role: createdRole,
+    accountType: createdRole === 'farmer' ? 'farmer' : 'pet_owner',
     mustChangePassword: true,
     passwordHash: await bcrypt.hash(password, 10),
   })
@@ -58,7 +60,9 @@ r.patch('/users/:id', async (req, res) => {
     return res.status(403).json({ error: 'Only the owner can do this.' })
   }
   if (role === 'admin' || role === 'pet_owner' || role === 'farmer' || role === 'user') {
-    user.role = role === 'user' ? 'pet_owner' : role
+    const nextRole = role === 'user' ? 'pet_owner' : role
+    user.role = nextRole
+    if (nextRole !== 'admin') user.accountType = nextRole
   }
   if (typeof blocked === 'boolean') user.blocked = blocked
   if (password !== undefined) {

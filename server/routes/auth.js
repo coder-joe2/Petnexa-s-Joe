@@ -131,6 +131,7 @@ r.post('/signup', async (req, res) => {
     name: name.trim(), email: mail, phone: (phone ?? '').trim(), city: (city ?? '').trim(),
     passwordHash: await bcrypt.hash(password, 10),
     role: chosenRole,
+    accountType: chosenRole,
   })
   if (petName?.trim()) {
     await Pet.create({ ownerId: user.id, name: petName.trim(), type: petType || 'Dog', breed: '', gender: 'Male', birthDate: '' })
@@ -243,6 +244,7 @@ r.post('/firebase', async (req, res) => {
         firebaseUid: decoded.uid,
         passwordHash: isPasswordSignIn ? await bcrypt.hash(password, 10) : undefined,
         role: chosenRole ?? 'pet_owner',
+        accountType: chosenRole ?? 'pet_owner',
       })
       created = true
       const safePetName = cleanText(petName, 80)
@@ -275,7 +277,7 @@ r.post('/login', async (req, res) => {
   // Lean lookup keeps the login response light; passwordHash is used for the
   // bcrypt comparison and removed by toClient before sending the user back.
   const user = await User.findOne({ email: (email ?? '').trim().toLowerCase() })
-    .select('name email phone city avatar savedAlerts createdAt updatedAt passwordHash tokenVersion role blocked mustChangePassword')
+    .select('name email phone city avatar savedAlerts createdAt updatedAt passwordHash tokenVersion role accountType blocked mustChangePassword')
     .lean()
   if (!user) return res.status(404).json({ error: 'No account found with this email. Create one to get started.' })
   if (!user.passwordHash) {
@@ -413,15 +415,26 @@ r.get('/me', requireAuth, async (req, res) => {
 })
 
 r.patch('/profile', requireAuth, async (req, res) => {
-  const patch = {}
-  for (const k of ['name', 'phone', 'city', 'avatar', 'savedAlerts']) {
-    if (req.body?.[k] !== undefined) patch[k] = req.body[k]
+  const rawMode = req.body?.accountType ?? req.body?.role
+  let workspace
+  if (rawMode !== undefined) {
+    workspace = signupRole(rawMode)
+    if (!workspace) return res.status(400).json({ error: 'Choose Pet Owner or Farmer to continue.' })
   }
-  const user = await User.findByIdAndUpdate(req.userId, patch, { new: true })
-    .select('-passwordHash -__v -tokenVersion')
-    .lean()
+
+  const user = await User.findById(req.userId)
   if (!user) return res.status(401).json({ error: 'Please log in again.' })
-  res.json(withRole(toClient(user)))
+  for (const k of ['name', 'phone', 'city', 'avatar', 'savedAlerts']) {
+    if (req.body?.[k] !== undefined) user[k] = req.body[k]
+  }
+  if (workspace) {
+    user.accountType = workspace
+    // Never overwrite admin/owner privilege. Normal accounts mirror the workspace in role;
+    // the owner account is also resolved from OWNER_EMAIL by roleOf().
+    if (user.role !== 'admin' && user.role !== 'owner') user.role = workspace
+  }
+  await user.save()
+  res.json(withRole(toClient(user.toObject())))
 })
 
 r.post('/change-password', requireAuth, async (req, res) => {

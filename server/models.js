@@ -34,6 +34,9 @@ const userSchema = new Schema({
   // The owner is chosen by the OWNER_EMAIL env variable, never stored or set from the website.
   // 'user' stays in the enum so older accounts remain readable; roleOf maps them to pet_owner.
   role: { type: String, enum: ['user', 'pet_owner', 'farmer', 'admin'], default: 'pet_owner' },
+  // Active workspace (Pet Owner or Farmer). Admin/owner privilege stays in `role`
+  // so switching workspaces never overwrites admin access.
+  accountType: { type: String, enum: ['pet_owner', 'farmer'] },
   blocked: { type: Boolean, default: false },
   mustChangePassword: { type: Boolean, default: false },
 }, opts)
@@ -63,6 +66,8 @@ const petSchema = new Schema({
   birthDate: { type: String, default: '' },
   emergency: Schema.Types.Mixed,
   isLost: { type: Boolean, default: false },
+  // Keeps Pet Owner profiles and Farmer livestock profiles separate under one account.
+  workspace: { type: String, enum: ['pet_owner', 'farmer'], default: 'pet_owner' },
   publicId: { type: String, unique: true, default: () => crypto.randomBytes(6).toString('hex') },
 }, opts)
 // Covers the pet-list query and its createdAt sort without an in-memory sort.

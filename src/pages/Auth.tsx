@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Eye, EyeOff, Lock, Mail, MapPin, PawPrint, Phone, ShieldCheck, Sprout, Syringe, User, Cloud } from 'lucide-react'
+import { Eye, EyeOff, Lock, Mail, MapPin, PawPrint, Phone, ShieldCheck, Syringe, User, Cloud } from 'lucide-react'
+import AccountTypeSelector from '../components/AccountTypeSelector'
 import CollarTag from '../components/CollarTag'
 import Field from '../components/Field'
 import ForgotPasswordFlow from '../components/ForgotPasswordFlow'
@@ -14,11 +15,6 @@ type Mode = 'login' | 'signup'
 type Errors = Record<string, string>
 
 const empty = { name: '', email: '', phone: '', city: '', password: '', confirm: '', role: '' as SignupRole | '' }
-
-const ROLE_OPTIONS: { value: SignupRole; label: string; hint: string; icon: typeof PawPrint }[] = [
-  { value: 'pet_owner', label: 'Pet Owner', hint: 'Dogs, cats & small pets', icon: PawPrint },
-  { value: 'farmer', label: 'Farmer', hint: 'Milk, eggs & livestock', icon: Sprout },
-]
 
 export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) {
   const { login, signup, loginWithGoogle } = useAuth()
@@ -194,51 +190,16 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
                   </div>
                 </Field>
 
-                <div className="grid gap-2">
-                  <p id="signup-role-label" className="text-sm font-semibold text-ink-800">
-                    I am signing up as <span className="text-red-500" aria-hidden>*</span>
-                  </p>
-                  <div
-                    role="radiogroup"
-                    aria-labelledby="signup-role-label"
-                    aria-required="true"
-                    aria-invalid={Boolean(errors.role)}
-                    aria-describedby={errors.role ? 'signup-role-error' : undefined}
-                    className="grid grid-cols-2 gap-3"
-                  >
-                    {ROLE_OPTIONS.map(({ value, label, hint, icon: Icon }) => {
-                      const selected = form.role === value
-                      return (
-                        <button
-                          key={value}
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          onClick={() => setRole(value)}
-                          disabled={busy || googleBusy}
-                          className={`flex items-start gap-2.5 rounded-2xl border p-3 text-left transition ${
-                            selected
-                              ? 'border-brand-500 bg-brand-50 ring-2 ring-brand-500/20'
-                              : 'border-ink-200 bg-white hover:border-brand-300 hover:bg-ink-50'
-                          }`}
-                        >
-                          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${selected ? 'bg-brand-500 text-white' : 'bg-ink-50 text-ink-600'}`}>
-                            <Icon className="h-4 w-4" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-bold text-ink-900">{label}</span>
-                            <span className="block text-xs leading-snug text-ink-500">{hint}</span>
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                  {errors.role && (
-                    <p id="signup-role-error" role="alert" className="text-xs font-medium text-red-600">
-                      {errors.role}
-                    </p>
-                  )}
-                </div>
+                <AccountTypeSelector
+                  value={form.role}
+                  onChange={setRole}
+                  label="I am signing up as"
+                  labelId="signup-role-label"
+                  error={errors.role}
+                  errorId="signup-role-error"
+                  required
+                  disabled={busy || googleBusy}
+                />
               </div>
             )}
 

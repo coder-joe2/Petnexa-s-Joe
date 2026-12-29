@@ -59,6 +59,7 @@ function createSeedStore(): TestingStore {
       city: 'Salem',
       savedAlerts: [],
       role: 'pet_owner',
+      accountType: 'pet_owner',
       createdAt: now,
     },
     pets: [
@@ -174,6 +175,14 @@ export function localApiRequest<T>(path: string, method = 'GET', body?: unknown)
       for (const key of ['name', 'phone', 'city', 'avatar', 'savedAlerts'] as const) {
         if (payload[key] !== undefined) user[key] = clone(payload[key])
       }
+      const rawMode = payload.accountType ?? payload.role
+      if (rawMode !== undefined) {
+        if (rawMode !== 'pet_owner' && rawMode !== 'farmer') {
+          throw new LocalApiError(400, 'Choose Pet Owner or Farmer to continue.')
+        }
+        store.user.accountType = rawMode
+        if (store.user.role !== 'admin' && store.user.role !== 'owner') store.user.role = rawMode
+      }
       saveStore(store)
       return clone(store.user) as T
     }
@@ -214,6 +223,7 @@ export function localApiRequest<T>(path: string, method = 'GET', body?: unknown)
         birthDate: (fields.birthDate as string | undefined) ?? '',
         emergency: fields.emergency as EmergencyInfo | undefined,
         isLost: fields.isLost === true,
+        workspace: payload.workspace === 'farmer' || payload.workspace === 'pet_owner' ? payload.workspace : 'pet_owner',
         publicId: randomHex(6),
         createdAt: timestamp,
         updatedAt: timestamp,

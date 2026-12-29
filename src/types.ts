@@ -49,7 +49,10 @@ export interface User {
   city: string
   avatar?: string
   savedAlerts?: string[]
+  /** Privilege/display role ('admin'/'owner' privileges are kept separate from the active workspace). */
   role?: UserRole
+  /** Active workspace chosen at signup or in Profile > Account. */
+  accountType?: SignupRole
   mustChangePassword?: boolean
   createdAt: string
 }
@@ -94,6 +97,8 @@ export interface Pet {
   emergency?: EmergencyInfo
   publicId?: string
   isLost?: boolean
+  /** Which workspace this profile belongs to. Older records are derived from type. */
+  workspace?: SignupRole
 }
 
 export interface PublicPet {

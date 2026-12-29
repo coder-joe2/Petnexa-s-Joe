@@ -62,8 +62,10 @@ export default function PetsManager({ variant = 'pet' }: { variant?: 'pet' | 'fa
             submitLabel={farm ? 'Add farm animal' : 'Add pet'}
             onCancel={() => setEditing(null)}
             onSave={async (data) => {
-              if (editing === 'new') { if (await addPet(data)) toast(`${data.name} added`) }
-              else { if (await updatePet(editing.id, data)) toast(`${data.name} updated`) }
+              if (editing === 'new') {
+                const workspace = farm ? 'farmer' : 'pet_owner'
+                if (await addPet({ ...data, workspace })) toast(`${data.name} added`)
+              } else { if (await updatePet(editing.id, data)) toast(`${data.name} updated`) }
               setEditing(null)
             }}
           />

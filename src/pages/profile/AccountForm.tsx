@@ -1,17 +1,22 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Camera, Save } from 'lucide-react'
+import AccountTypeSelector from '../../components/AccountTypeSelector'
 import Field from '../../components/Field'
 import UserAvatar from '../../components/UserAvatar'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
+import { workspaceFor } from '../../lib/roles'
 import { fileToAvatar } from '../../lib/utils'
+import type { SignupRole } from '../../types'
 
 export default function AccountForm() {
   const { user, updateProfile } = useAuth()
   const toast = useToast()
   const file = useRef<HTMLInputElement>(null)
   const [form, setForm] = useState({ name: user?.name ?? '', phone: user?.phone ?? '', city: user?.city ?? '' })
+  const [role, setRole] = useState<SignupRole>(() => workspaceFor(user))
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState(false)
   if (!user) return null
 
   const changePhoto = async (f?: File) => {
@@ -24,7 +29,7 @@ export default function AccountForm() {
     }
   }
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const err: Record<string, string> = {}
     if (form.name.trim().length < 2) err.name = 'Enter your full name.'
@@ -32,15 +37,24 @@ export default function AccountForm() {
     if (!form.city.trim()) err.city = 'Enter your city.'
     setErrors(err)
     if (Object.keys(err).length) return
-    updateProfile({ name: form.name.trim(), phone: form.phone.trim(), city: form.city.trim() })
-    toast('Account details saved')
+    const switching = role !== workspaceFor(user)
+    setSaving(true)
+    const saved = await updateProfile({
+      name: form.name.trim(),
+      phone: form.phone.trim(),
+      city: form.city.trim(),
+      accountType: role,
+    })
+    setSaving(false)
+    if (!saved) return
+    toast(switching ? `Switched to ${role === 'farmer' ? 'Farmer' : 'Pet Owner'} mode` : 'Account details saved')
   }
 
   return (
     <form onSubmit={submit} className="card grid gap-5 p-5 sm:p-7" noValidate>
       <div>
         <h2 className="text-lg font-bold">Account details</h2>
-        <p className="text-sm text-ink-500">These details appear on your pets&rsquo; emergency tags.</p>
+        <p className="text-sm text-ink-500">These details are used across your Vetzora account.</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 sm:gap-4">
@@ -58,7 +72,25 @@ export default function AccountForm() {
         <Field label="Phone" error={errors.phone}><input type="tel" className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
         <Field label="City" error={errors.city}><input className="input" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></Field>
       </div>
-      <div className="flex justify-end"><button className="btn-primary w-full sm:w-auto"><Save className="h-4 w-4" /> Save changes</button></div>
+
+      <div className="grid gap-3 border-t border-ink-100 pt-5">
+        <p className="text-xs leading-relaxed text-ink-500">
+          Switch between Pet Owner and Farmer mode anytime. Your pet and farm data stay saved and come back when you switch back.
+        </p>
+        <AccountTypeSelector
+          value={role}
+          onChange={setRole}
+          label="Account type"
+          labelId="account-type-label"
+          disabled={saving}
+        />
+      </div>
+
+      <div className="flex justify-end">
+        <button disabled={saving} className="btn-primary w-full sm:w-auto">
+          <Save className="h-4 w-4" /> {saving ? 'Saving…' : 'Save changes'}
+        </button>
+      </div>
     </form>
   )
 }

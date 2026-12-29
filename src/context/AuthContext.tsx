@@ -21,7 +21,7 @@ import { resetSessionSync, seedSession, startSessionSync } from '../lib/sessionS
 import { firebaseAuth, googleProvider } from '../lib/firebase'
 import { PASSWORD_RULES_ERROR } from '../lib/password'
 import { replaceRouteUrl } from '../hooks/useRoute'
-import { homeRouteFor } from '../lib/roles'
+import { homeRouteFor, isAdminRole, workspaceFor } from '../lib/roles'
 import { clearFarmActivityStorage } from '../lib/farmActivities'
 import { useToast } from './ToastContext'
 
@@ -36,7 +36,7 @@ export interface SignupInput {
   petType?: PetType
 }
 
-type EditableProfile = Partial<Pick<User, 'name' | 'phone' | 'city' | 'avatar' | 'savedAlerts'>>
+type EditableProfile = Partial<Pick<User, 'name' | 'phone' | 'city' | 'avatar' | 'savedAlerts' | 'accountType'>>
 
 export interface GoogleProfileHint {
   name?: string
@@ -63,7 +63,7 @@ interface AuthContextValue {
   /** Updates the password, logs the user in and opens Add Pet. */
   resetPassword: (email: string, otp: string, password: string) => Promise<string | null>
   changePassword: (current: string, next: string) => Promise<string | null>
-  updateProfile: (patch: EditableProfile) => void
+  updateProfile: (patch: EditableProfile) => Promise<boolean>
   logout: () => void
   deleteAccount: () => void
 }
@@ -355,24 +355,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [startSession])
 
   const updateProfile = useCallback(
-    (patch: EditableProfile) => {
-      if (!user) return
+    async (patch: EditableProfile) => {
+      if (!user) return false
       const body = { ...patch }
       if ('avatar' in patch && !patch.avatar) body.avatar = '' // empty string clears the photo
+      const nextAccountType = patch.accountType
       const previous = user
-      const optimistic = { ...user, ...body }
+      const optimistic: User = {
+        ...user,
+        ...body,
+        ...(nextAccountType
+          ? { accountType: nextAccountType, role: isAdminRole(user) ? user.role : nextAccountType }
+          : {}),
+      }
       setUser(optimistic)
       writeCachedUser(optimistic)
-      api<User>('/auth/profile', 'PATCH', body)
-        .then((saved) => {
-          setUser(saved)
-          writeCachedUser(saved)
-        })
-        .catch((e) => {
-          setUser(previous)
-          writeCachedUser(previous)
-          toast(errorText(e), 'error')
-        })
+      try {
+        const saved = await api<User>('/auth/profile', 'PATCH', body)
+        // Keep the requested workspace if an older server omits accountType.
+        const normalized: User = nextAccountType && !saved.accountType
+          ? { ...saved, accountType: nextAccountType, role: isAdminRole(saved) ? saved.role : nextAccountType }
+          : saved
+        setUser(normalized)
+        writeCachedUser(normalized)
+        if (workspaceFor(previous) !== workspaceFor(normalized)) {
+          replaceRouteUrl(homeRouteFor(normalized))
+          window.dispatchEvent(new PopStateEvent('popstate'))
+          window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+        }
+        return true
+      } catch (e) {
+        setUser(previous)
+        writeCachedUser(previous)
+        toast(errorText(e), 'error')
+        return false
+      }
     },
     [user, toast],
   )
