@@ -80,30 +80,6 @@ export default function Home({ onNavigate }: { onNavigate: (r: Route) => void })
           </div>
         </Reveal>
       </section>
-
-      <section className="container-x grid gap-4 pt-20 md:grid-cols-3">
-        {TOOLS.map((t) => (
-          <div key={t.title} className={`rounded-3xl p-6 ${t.tone}`}>
-            <t.icon className="h-6 w-6" />
-            <h3 className="mt-4 text-xl font-bold">{t.title}</h3>
-            <p className="mt-2 text-sm text-ink-700">{t.text}</p>
-          </div>
-        ))}
-      </section>
-
-      <section className="container-x pb-10 pt-12">
-        <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-ink-900 p-8 text-white sm:p-12">
-          <h2 className="text-3xl font-extrabold">Add your pet today.</h2>
-          <button onClick={signUp} className="btn-primary px-6 py-3">Create free account</button>
-        </div>
-      </section>
-
-      <Modal open={preview} onClose={() => setPreview(false)} title="Sample: what a finder sees">
-        <p className="font-display text-2xl font-bold">Bruno</p>
-        <p className="text-sm text-ink-500">Labrador</p>
-        <p className="mt-4 flex items-center gap-2 font-semibold"><Phone className="h-4 w-4" /> Call the owner, Priya</p>
-        <p className="mt-2 text-sm text-ink-700">Medical notes and vet details appear here.</p>
-      </Modal>
     </>
   )
 }

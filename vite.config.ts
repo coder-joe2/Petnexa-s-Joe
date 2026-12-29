@@ -27,7 +27,7 @@ function versionManifest(): Plugin {
 }
 
 export default defineConfig({
-  base: '/Petnexa-s-Joe/',
+  base: '/Vetzora-s-Joe/',
   plugins: [react(), versionManifest()],
   define: {
     __APP_BUILD_ID__: JSON.stringify(buildId),
