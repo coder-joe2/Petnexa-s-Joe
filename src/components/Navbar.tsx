@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, CalendarDays, CheckCheck, ClipboardList, Clock, Home, Info, LayoutGrid, LogIn, LogOut, Menu, PawPrint, QrCode, ShoppingBag, ShoppingCart, ShieldCheck, Sparkles, Syringe, User as UserIcon, Users, X, type LucideIcon } from 'lucide-react'
+import { Bell, CalendarDays, CheckCheck, ClipboardList, Clock, Home, Info, LayoutGrid, LogIn, LogOut, Menu, PawPrint, QrCode, ShoppingBag, ShoppingCart, ShieldCheck, Sparkles, Syringe, Trash2, User as UserIcon, Users, X, type LucideIcon } from 'lucide-react'
 import Logo from './Logo'
 import UserAvatar from './UserAvatar'
 import { useAuth } from '../context/AuthContext'
@@ -110,7 +110,7 @@ function PublicNavbar({ route, onNavigate }: Props) {
 function AuthedNavbar({ route, onNavigate }: Props) {
   const { user, logout } = useAuth()
   const cart = useCartOptional()
-  const { notifications, unreadCount, permission, requestPermission, markRead, markAllRead } = useNotifications()
+  const { notifications, unreadCount, permission, requestPermission, markAllRead, deleteNotification } = useNotifications()
   const [drop, setDrop] = useState(false)
   const [notif, setNotif] = useState(false)
   const [askingPermission, setAskingPermission] = useState(false)
@@ -137,6 +137,11 @@ function AuthedNavbar({ route, onNavigate }: Props) {
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
   }, [])
+
+  // Opening the notification panel immediately clears the unread badge and dots.
+  useEffect(() => {
+    if (notif && unreadCount > 0) markAllRead()
+  }, [notif, unreadCount, markAllRead])
 
   if (!user) return null
 
@@ -246,20 +251,9 @@ function AuthedNavbar({ route, onNavigate }: Props) {
                       <span className="rounded-full bg-brand-500 px-2 py-0.5 text-[11px] font-bold text-white">{unreadCount} new</span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1">
-                    {unreadCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={markAllRead}
-                        className="rounded-lg px-2 py-1 text-[11px] font-semibold text-brand-600 transition hover:bg-brand-50"
-                      >
-                        Mark all read
-                      </button>
-                    )}
-                    <button type="button" onClick={() => setNotif(false)} aria-label="Close notifications" className="rounded-lg p-1 text-ink-500 transition hover:bg-ink-50 hover:text-ink-900">
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
+                  <button type="button" onClick={() => setNotif(false)} aria-label="Close notifications" className="rounded-lg p-1 text-ink-500 transition hover:bg-ink-50 hover:text-ink-900">
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
 
                 {permission === 'default' && (
@@ -336,19 +330,21 @@ function AuthedNavbar({ route, onNavigate }: Props) {
                                       ? `Due ${formatDate(n.dueDate)}${n.remindTime ? `, ${formatTimeLabel(n.remindTime)}` : ''}`
                                       : 'Just now'}
                                 </span>
-                                {unread ? (
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                  {delivered && !unread && (
+                                    <span className="inline-flex items-center gap-1 text-[11px] text-ink-500">
+                                      <CheckCheck className="h-3 w-3" /> Read
+                                    </span>
+                                  )}
                                   <button
                                     type="button"
-                                    onClick={() => markRead(n.id)}
-                                    className="shrink-0 text-[11px] font-semibold text-brand-600 transition hover:text-brand-700"
+                                    onClick={() => deleteNotification(n.id)}
+                                    aria-label={`Delete ${n.title}`}
+                                    className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-[11px] font-semibold text-red-600 transition hover:bg-red-50"
                                   >
-                                    Mark as read
+                                    <Trash2 className="h-3 w-3" /> Delete
                                   </button>
-                                ) : delivered ? (
-                                  <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-ink-500">
-                                    <CheckCheck className="h-3 w-3" /> Read
-                                  </span>
-                                ) : null}
+                                </div>
                               </div>
                             </div>
                           </div>

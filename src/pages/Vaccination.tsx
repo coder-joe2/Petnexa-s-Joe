@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, CalendarClock, CalendarDays, Check, ClipboardList, PawPrint, Pencil, Plus, SmilePlus, Stethoscope, Trash2, Wifi, WifiOff, X } from 'lucide-react'
+import { ArrowLeft, CalendarClock, CalendarDays, Check, ClipboardList, PawPrint, Pencil, Plus, SmilePlus, Stethoscope, Trash2, X } from 'lucide-react'
 import PetPicker from '../components/PetPicker'
 import EmptyState from '../components/EmptyState'
 import Modal from '../components/Modal'
@@ -10,7 +10,6 @@ import VaccineCalendar from '../components/VaccineCalendar'
 import { useAuth } from '../context/AuthContext'
 import { usePets } from '../context/PetContext'
 import { useToast } from '../context/ToastContext'
-import { useOnline } from '../hooks/useOnline'
 import type { Route } from '../hooks/useRoute'
 import {
   isValidReminderTime,
@@ -40,7 +39,6 @@ export default function Vaccination({
   const addLabel = farm ? 'Add Calendar Entry' : 'Add Vaccination'
   const { pets, vaccines, updatePet, addVaccine, updateVaccine, removeVaccine } = usePets()
   const toast = useToast()
-  const online = useOnline()
   const calendarRef = useRef<HTMLDivElement>(null)
   const [petId, setPetId] = useState(pets[0]?.id ?? '')
   const [view, setView] = useState<'tracker' | 'records'>('tracker')
@@ -147,13 +145,6 @@ export default function Vaccination({
     startAdd()
   }
 
-  const statusChip = (
-    <span className={`chip ${online ? 'bg-leaf-100 text-leaf-600' : 'bg-amber-100 text-amber-700'}`}>
-      {online ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-      {online ? 'Online · saved to your account' : 'Offline · reconnect to save changes'}
-    </span>
-  )
-
   return (
     <div className="container-x py-10">
       {view === 'records' ? (
@@ -189,7 +180,6 @@ export default function Vaccination({
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <PetPicker pets={pets} value={pet.id} onChange={changePet} className="" />
             <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-              {statusChip}
               <button type="button" className="btn-primary px-4 py-2" onClick={() => startAdd()}>
                 <Plus className="h-4 w-4" /> {addLabel}
               </button>

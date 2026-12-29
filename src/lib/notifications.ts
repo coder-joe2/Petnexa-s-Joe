@@ -2,6 +2,7 @@ import type { AppNotification, Pet, Vaccine } from '../types'
 import { formatDate, todayISO } from './utils'
 
 const STORAGE_PREFIX = 'vetzora:notifications:'
+const DISMISSED_PREFIX = 'vetzora:notifications-dismissed:'
 const REMINDER_TIME_PREFIX = 'vetzora:reminder-time:'
 const MAX_STORED = 80
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -13,6 +14,7 @@ export const NOTIFICATION_ICON = `data:image/svg+xml,%3Csvg xmlns='http://www.w3
 export type BrowserNotificationPermission = NotificationPermission | 'unsupported'
 
 const storageKey = (userId: string) => `${STORAGE_PREFIX}${userId}`
+const dismissedStorageKey = (userId: string) => `${DISMISSED_PREFIX}${userId}`
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -49,9 +51,41 @@ export function saveNotifications(userId: string, notifications: AppNotification
   } catch { /* storage blocked/full: notifications still live in memory for this session */ }
 }
 
+function loadDismissedIds(userId: string): Set<string> {
+  if (!userId) return new Set()
+  try {
+    const raw = localStorage.getItem(dismissedStorageKey(userId))
+    if (!raw) return new Set()
+    const parsed = JSON.parse(raw) as unknown
+    if (!Array.isArray(parsed)) return new Set()
+    return new Set(parsed.filter((id): id is string => typeof id === 'string'))
+  } catch {
+    return new Set()
+  }
+}
+
+function saveDismissedIds(userId: string, ids: Set<string>) {
+  if (!userId) return
+  try {
+    localStorage.setItem(dismissedStorageKey(userId), JSON.stringify([...ids].slice(-MAX_STORED * 2)))
+  } catch { /* storage blocked/full: deletion still holds in memory for this session */ }
+}
+
+/** Remembers a deleted notification so vaccine reminder syncing never re-creates it. */
+export function dismissNotification(userId: string, id: string) {
+  if (!userId) return
+  const ids = loadDismissedIds(userId)
+  if (ids.has(id)) return
+  ids.add(id)
+  saveDismissedIds(userId, ids)
+}
+
 export function clearNotifications(userId: string) {
   if (!userId) return
-  try { localStorage.removeItem(storageKey(userId)) } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(storageKey(userId))
+    localStorage.removeItem(dismissedStorageKey(userId))
+  } catch { /* ignore */ }
 }
 
 export function isValidReminderTime(value?: string | null): value is string {
@@ -110,6 +144,7 @@ export function isNotificationUnread(
 export function ensureWelcomeNotification(userId: string): AppNotification[] {
   const existing = loadNotifications(userId)
   if (existing.some((n) => n.kind === 'welcome')) return existing
+  if (loadDismissedIds(userId).has('welcome')) return existing
   const welcome: AppNotification = {
     id: 'welcome',
     kind: 'welcome',
@@ -190,14 +225,16 @@ export function syncVaccineReminders(
   today = todayISO(),
 ): AppNotification[] | null {
   const existing = loadNotifications(userId)
+  const dismissed = loadDismissedIds(userId)
   const previousById = new Map(existing.filter((n) => n.kind === 'vaccine').map((n) => [n.id, n]))
   // Upcoming entries with reminders enabled keep the 2-day and 1-day schedule.
   // Entries without reminders, marked done, or newly pinned in the past produce no
   // notifications; missed reminders already created for overdue entries stay until
   // the entry is marked done, has reminders turned off, or is deleted.
   const freshReminders = buildVaccineReminders(vaccines, pets)
+    .filter((fresh) => !dismissed.has(fresh.id))
     .filter((fresh) => (fresh.dueDate ?? '') >= today || previousById.has(fresh.id))
-  const next: AppNotification[] = existing.filter((n) => n.kind === 'welcome')
+  const next: AppNotification[] = existing.filter((n) => n.kind === 'welcome' && !dismissed.has(n.id))
 
   for (const fresh of freshReminders) {
     const previous = previousById.get(fresh.id)

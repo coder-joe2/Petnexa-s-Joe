@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { AppNotification } from '../types'
 import {
+  dismissNotification,
   getBrowserNotificationPermission,
   getNotificationRegistration,
   isNotificationDelivered,
@@ -20,8 +21,8 @@ interface NotificationContextValue {
   unreadCount: number
   permission: BrowserNotificationPermission
   requestPermission: () => Promise<BrowserNotificationPermission>
-  markRead: (id: string) => void
   markAllRead: () => void
+  deleteNotification: (id: string) => void
 }
 
 const NotificationContext = createContext<NotificationContextValue | null>(null)
@@ -132,27 +133,30 @@ export function NotificationProvider({ userId, children }: { userId: string; chi
     return () => { cancelled = true }
   }, [notifications, permission, today, checkTick, userId])
 
-  const markRead = useCallback((id: string) => {
+  const markAllRead = useCallback(() => {
     const stamp = new Date().toISOString()
     setNotifications((previous) => {
-      const next = previous.map((n) => (n.id === id && isNotificationDelivered(n, today) && !n.readAt
-        ? { ...n, readAt: stamp, browserNotifiedAt: n.browserNotifiedAt ?? stamp }
-        : n))
+      let changed = false
+      const next = previous.map((n) => {
+        if (!isNotificationUnread(n, today)) return n
+        changed = true
+        return { ...n, readAt: stamp, browserNotifiedAt: n.browserNotifiedAt ?? stamp }
+      })
+      if (!changed) return previous
       saveNotifications(userId, next)
       return next
     })
   }, [userId, today])
 
-  const markAllRead = useCallback(() => {
-    const stamp = new Date().toISOString()
+  const deleteNotification = useCallback((id: string) => {
     setNotifications((previous) => {
-      const next = previous.map((n) => (isNotificationUnread(n, today)
-        ? { ...n, readAt: stamp, browserNotifiedAt: n.browserNotifiedAt ?? stamp }
-        : n))
+      if (!previous.some((n) => n.id === id)) return previous
+      const next = previous.filter((n) => n.id !== id)
       saveNotifications(userId, next)
+      dismissNotification(userId, id)
       return next
     })
-  }, [userId, today])
+  }, [userId])
 
   const requestPermission = useCallback(async () => {
     const result = await requestBrowserNotificationPermission()
@@ -169,8 +173,8 @@ export function NotificationProvider({ userId, children }: { userId: string; chi
   )
 
   const value = useMemo<NotificationContextValue>(() => ({
-    notifications, unreadCount, permission, requestPermission, markRead, markAllRead,
-  }), [notifications, unreadCount, permission, requestPermission, markRead, markAllRead, checkTick])
+    notifications, unreadCount, permission, requestPermission, markAllRead, deleteNotification,
+  }), [notifications, unreadCount, permission, requestPermission, markAllRead, deleteNotification, checkTick])
 
   return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>
 }
