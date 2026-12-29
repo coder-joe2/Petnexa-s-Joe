@@ -2,21 +2,20 @@ import { useState, type FormEvent } from 'react'
 import {
   CalendarDays,
   Check,
+  ChevronDown,
   ClipboardList,
   Download,
   Egg,
-  IndianRupee,
+  Folder,
+  FolderOpen,
   Milk,
+  Minus,
   PawPrint,
   Pencil,
   Plus,
   Trash2,
-  TrendingUp,
-  Wallet,
   X,
-  type LucideIcon,
 } from 'lucide-react'
-import PageHeader from '../../components/PageHeader'
 import EmptyState from '../../components/EmptyState'
 import Modal from '../../components/Modal'
 import Field from '../../components/Field'
@@ -37,7 +36,6 @@ import {
   money,
   readSavedPrice,
   savePrice,
-  summarizeActivities,
 } from '../../lib/farmActivities'
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
@@ -60,7 +58,6 @@ export default function ActivityTracker() {
   const [deleting, setDeleting] = useState<FarmActivity | null>(null)
 
   const today = todayISO()
-  const summary = summarizeActivities(activities, today)
   const totalEntries = activities.reduce((total, activity) => total + activity.entries.length, 0)
 
   if (!user) return null
@@ -80,81 +77,18 @@ export default function ActivityTracker() {
     toast(`Exported ${totalEntries} ${totalEntries === 1 ? 'entry' : 'entries'} to CSV`)
   }
 
-  const productionToday = [
-    summary.todayLitres > 0 ? `${formatQty(summary.todayLitres)} L milk` : '',
-    summary.todayEggs > 0 ? `${summary.todayEggs} eggs` : '',
-  ].filter(Boolean).join(' · ')
-
-  const cards: { label: string; value: string; sub: string; icon: LucideIcon; tone: string }[] = [
-    {
-      label: "Today's total",
-      value: money(summary.todayRevenue),
-      sub: summary.todayEntries === 0
-        ? 'No entries logged today'
-        : productionToday || `${summary.todayEntries} ${summary.todayEntries === 1 ? 'entry' : 'entries'} logged`,
-      icon: TrendingUp,
-      tone: 'bg-brand-100 text-brand-700',
-    },
-    {
-      label: "This month's litres / eggs",
-      value: `${formatQty(summary.monthLitres)} L · ${summary.monthEggs} eggs`,
-      sub: `${summary.monthEntries} ${summary.monthEntries === 1 ? 'entry' : 'entries'} this month`,
-      icon: Milk,
-      tone: 'bg-sky-100 text-sky-700',
-    },
-    {
-      label: 'Estimated monthly revenue',
-      value: money(summary.estimatedMonthlyRevenue),
-      sub: `Gross projection · ${money(summary.monthRevenue)} so far this month`,
-      icon: IndianRupee,
-      tone: 'bg-leaf-100 text-leaf-600',
-    },
-    {
-      label: 'Estimated net profit',
-      value: money(summary.estimatedMonthlyNet),
-      sub: summary.monthCost > 0
-        ? `After ${money(summary.monthCost)} feed / expenses this month`
-        : 'No feed / expenses logged this month',
-      icon: Wallet,
-      tone: 'bg-amber-100 text-amber-700',
-    },
-  ]
-
   return (
-    <div className="container-x py-10">
-      <PageHeader
-        icon={ClipboardList}
-        title="Activity Tracker"
-        subtitle="Log daily milk, eggs and livestock work. Every entry is dated and saved to your account."
-        action={(
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-ghost px-4 py-2.5" onClick={exportCsv} disabled={totalEntries === 0} title={totalEntries === 0 ? 'Add an entry first' : 'Export all entries as CSV'}>
-              <Download className="h-4 w-4" /> Export CSV
-            </button>
-            <button type="button" className="btn-primary px-4 py-2.5" onClick={() => { setNewType(''); setAddOpen(true) }}>
-              <Plus className="h-4 w-4" /> Add Activity
-            </button>
-          </div>
-        )}
-      />
-
-      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 xl:grid-cols-4">
-        {cards.map((card, i) => (
-          <div key={card.label} style={{ animationDelay: `${i * 50}ms` }} className="card min-w-0 animate-fade-up p-4">
-            <span className={`grid h-10 w-10 place-items-center rounded-xl ${card.tone}`}>
-              <card.icon className="h-5 w-5" />
-            </span>
-            <p className="mt-3 break-words font-display text-2xl font-extrabold leading-tight">{card.value}</p>
-            <p className="mt-1.5 text-sm font-semibold text-ink-800">{card.label}</p>
-            <p className="mt-0.5 text-xs leading-snug text-ink-500">{card.sub}</p>
-          </div>
-        ))}
+    <div className="container-x py-8 sm:py-10">
+      <div className="mb-6 flex flex-wrap items-center justify-end gap-2">
+        <button type="button" className="btn-ghost px-4 py-2.5" onClick={exportCsv} disabled={totalEntries === 0} title={totalEntries === 0 ? 'Add an entry first' : 'Export all entries as CSV'}>
+          <Download className="h-4 w-4" /> Export CSV
+        </button>
+        <button type="button" className="btn-primary px-4 py-2.5" onClick={() => { setNewType(''); setAddOpen(true) }}>
+          <Plus className="h-4 w-4" /> Add Activity
+        </button>
       </div>
-      <p className="mt-3 text-xs leading-relaxed text-ink-500">
-        Monthly estimates use this month&rsquo;s daily average. Add an optional feed or expense cost to any entry to see gross vs net profit.
-      </p>
 
-      <div className="mt-8 grid gap-5">
+      <div className="grid gap-3">
         {activities.length === 0 ? (
           <EmptyState
             icon={ClipboardList}
@@ -174,16 +108,6 @@ export default function ActivityTracker() {
               onRemoveEntry={removeEntry}
             />
           ))
-        )}
-
-        {activities.length > 0 && (
-          <button
-            type="button"
-            onClick={() => { setNewType(''); setAddOpen(true) }}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink-200 bg-white/60 px-4 py-4 text-sm font-semibold text-ink-600 transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700"
-          >
-            <Plus className="h-4 w-4" /> Add another activity
-          </button>
         )}
       </div>
 
@@ -265,6 +189,8 @@ interface ActivityCardProps {
 function ActivityCard({ activity, userId, onRename, onDelete, onAddEntry, onRemoveEntry }: ActivityCardProps) {
   const toast = useToast()
   const option = findAnimalOption(activity.animalType)
+  const [open, setOpen] = useState(false)
+  const [recordOpen, setRecordOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [renameValue, setRenameValue] = useState(activity.name)
   const [renameError, setRenameError] = useState('')
@@ -302,72 +228,98 @@ function ActivityCard({ activity, userId, onRename, onDelete, onAddEntry, onRemo
   const onAdd = (input: Parameters<ActivityCardProps['onAddEntry']>[1]) => onAddEntry(activity.id, input)
 
   return (
-    <section className="card animate-fade-up p-4 sm:p-5">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-ink-100 pb-4">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-2xl leading-none ring-1 ring-brand-100" aria-hidden>
-            {option.emoji}
-          </span>
-          <div className="min-w-0 flex-1">
-            {renaming ? (
-              <div className="grid gap-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    className="input min-w-0 flex-1 py-2"
-                    value={renameValue}
-                    onChange={(e) => { setRenameValue(e.target.value); setRenameError('') }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') { e.preventDefault(); saveRename() }
-                      if (e.key === 'Escape') setRenaming(false)
-                    }}
-                    aria-label="Activity name"
-                    maxLength={80}
-                    autoFocus
-                  />
-                  <button type="button" className="rounded-xl bg-ink-900 p-2.5 text-white transition hover:bg-ink-800" onClick={saveRename} aria-label="Save activity name">
-                    <Check className="h-4 w-4" />
-                  </button>
-                  <button type="button" className="rounded-xl p-2.5 text-ink-500 transition hover:bg-ink-50 hover:text-ink-900" onClick={() => setRenaming(false)} aria-label="Cancel rename">
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                {renameError && <p className="text-xs font-medium text-red-600" role="alert">{renameError}</p>}
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
+    <section
+      className={`animate-fade-up overflow-hidden rounded-3xl border bg-white transition ${
+        open ? 'border-brand-300 shadow-lg shadow-brand-500/10' : 'border-ink-100 shadow-sm'
+      }`}
+    >
+      {renaming ? (
+        <div className="grid gap-1.5 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              className="input min-w-0 flex-1 py-2"
+              value={renameValue}
+              onChange={(e) => { setRenameValue(e.target.value); setRenameError('') }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') { e.preventDefault(); saveRename() }
+                if (e.key === 'Escape') setRenaming(false)
+              }}
+              aria-label="Activity name"
+              maxLength={80}
+              autoFocus
+            />
+            <button type="button" className="rounded-xl bg-ink-900 p-2.5 text-white transition hover:bg-ink-800" onClick={saveRename} aria-label="Save activity name">
+              <Check className="h-4 w-4" />
+            </button>
+            <button type="button" className="rounded-xl p-2.5 text-ink-500 transition hover:bg-ink-50 hover:text-ink-900" onClick={() => setRenaming(false)} aria-label="Cancel rename">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          {renameError && <p className="text-xs font-medium text-red-600" role="alert">{renameError}</p>}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 p-3 sm:flex-nowrap sm:p-4">
+          <button
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            aria-expanded={open}
+            aria-controls={`activity-records-${activity.id}`}
+            aria-label={`${open ? 'Close' : 'Open'} ${activity.name} folder`}
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-1.5 text-left transition hover:bg-ink-50"
+          >
+            <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-2xl leading-none ring-1 transition ${
+              open ? 'bg-brand-50 ring-brand-200' : 'bg-ink-50 ring-ink-100'
+            }`} aria-hidden>
+              {option.emoji}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-2">
                 <h2 className="truncate text-lg font-bold sm:text-xl">{activity.name}</h2>
-                <button type="button" onClick={startRename} className="rounded-lg p-1.5 text-ink-400 transition hover:bg-ink-50 hover:text-ink-900" aria-label={`Rename ${activity.name}`} title="Rename activity">
-                  <Pencil className="h-4 w-4" />
-                </button>
               </div>
-            )}
-            <p className="mt-0.5 text-xs text-ink-500">{option.label} · {option.native} · {kindLabel(option.kind)}</p>
-            <p className="mt-1 text-xs font-semibold text-brand-700">{running}</p>
+              <p className="mt-0.5 truncate text-xs text-ink-500">{option.label} · {option.native} · {kindLabel(option.kind)}</p>
+              <p className="mt-1 truncate text-xs font-semibold text-brand-700">{running}</p>
+            </div>
+            <span className="flex shrink-0 items-center gap-1 rounded-full bg-ink-50 px-2 py-1 text-xs font-semibold text-ink-500">
+              {open ? <FolderOpen className="h-4 w-4 text-brand-500" /> : <Folder className="h-4 w-4" />}
+              <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+            </span>
+          </button>
+          <div className="flex shrink-0 items-center gap-1 self-start sm:self-center">
+            <button type="button" onClick={startRename} className="rounded-lg p-2 text-ink-400 transition hover:bg-ink-50 hover:text-ink-900" aria-label={`Rename ${activity.name}`} title="Rename activity">
+              <Pencil className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onDelete}
+              className="rounded-lg p-2 text-ink-400 transition hover:bg-red-50 hover:text-red-600"
+              aria-label={`Delete ${activity.name}`}
+              title="Delete activity"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onDelete}
-          className="rounded-xl p-2.5 text-ink-400 transition hover:bg-red-50 hover:text-red-600"
-          aria-label={`Delete ${activity.name}`}
-          title="Delete activity"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
-      </header>
+      )}
 
-      <div className="mt-4 grid gap-5">
-        {option.kind === 'milk' && <MilkForm userId={userId} onAdd={onAdd} />}
-        {option.kind === 'egg' && <EggForm userId={userId} onAdd={onAdd} />}
-        {option.kind === 'livestock' && <LivestockForm onAdd={onAdd} />}
-
-        <div>
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-ink-800">Logged entries</h3>
-            {totalExpense > 0 && <span className="text-xs text-ink-500">Expenses: {money(totalExpense)} · Net: {money(totalRevenue - totalExpense)}</span>}
+      {open && !renaming && (
+        <div id={`activity-records-${activity.id}`} className="animate-slide-down border-t border-ink-100 bg-ink-50/50 p-4 sm:p-5">
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-ink-800">Records</h3>
+              {totalExpense > 0 && (
+                <p className="mt-0.5 text-xs text-ink-500">
+                  Expenses: {money(totalExpense)} · Net: {money(totalRevenue - totalExpense)}
+                </p>
+              )}
+            </div>
+            <button type="button" className="btn-primary px-4 py-2" onClick={() => setRecordOpen(true)}>
+              <Plus className="h-4 w-4" /> Add Record
+            </button>
           </div>
           {entries.length === 0 ? (
-            <p className="rounded-2xl bg-ink-50 px-4 py-3 text-sm text-ink-500">No entries yet. Add your first entry above.</p>
+            <p className="rounded-2xl border border-ink-100 bg-white px-4 py-3 text-sm text-ink-500">
+              No records yet. Click Add Record to log your first entry.
+            </p>
           ) : (
             <ul className="grid gap-2">
               {entries.map((entry) => (
@@ -384,7 +336,23 @@ function ActivityCard({ activity, userId, onRename, onDelete, onAddEntry, onRemo
             </ul>
           )}
         </div>
-      </div>
+      )}
+
+      <Modal
+        open={recordOpen}
+        onClose={() => setRecordOpen(false)}
+        title={option.kind === 'milk' ? `Add milk record · ${activity.name}` : option.kind === 'egg' ? `Add egg record · ${activity.name}` : `Add livestock record · ${activity.name}`}
+      >
+        {recordOpen && option.kind === 'milk' && (
+          <MilkForm userId={userId} onAdd={onAdd} onSaved={() => setRecordOpen(false)} />
+        )}
+        {recordOpen && option.kind === 'egg' && (
+          <EggForm userId={userId} onAdd={onAdd} onSaved={() => setRecordOpen(false)} />
+        )}
+        {recordOpen && option.kind === 'livestock' && (
+          <LivestockForm onAdd={onAdd} onSaved={() => setRecordOpen(false)} />
+        )}
+      </Modal>
     </section>
   )
 }
@@ -446,7 +414,85 @@ interface MilkEntryInput {
   cost?: number
 }
 
-function MilkForm({ userId, onAdd }: { userId: string; onAdd: (input: MilkEntryInput) => void }) {
+const LITRE_PRESETS = [
+  { label: '250 ml', litres: 0.25 },
+  { label: '500 ml', litres: 0.5 },
+  { label: '750 ml', litres: 0.75 },
+  { label: '1 L', litres: 1 },
+  { label: '1.5 L', litres: 1.5 },
+  { label: '2 L', litres: 2 },
+]
+
+function LitresStepper({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const current = inputNum(value) ?? 0
+  const step = (delta: number) => {
+    const next = Math.max(0, round2(current + delta))
+    onChange(next <= 0 ? '' : String(next))
+  }
+  const handleInput = (raw: string) => {
+    if (raw === '' || Number(raw) >= 0) onChange(raw)
+  }
+
+  return (
+    <div className="grid gap-1.5">
+      <div className="flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white p-1 focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/15">
+        <button
+          type="button"
+          onClick={() => step(-0.5)}
+          disabled={current <= 0}
+          aria-label={`Decrease ${label}`}
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-ink-50 text-ink-800 transition hover:bg-ink-100 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <Minus className="h-4 w-4" />
+        </button>
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-1">
+          <input
+            type="number"
+            min={0}
+            step="0.5"
+            inputMode="decimal"
+            value={value}
+            onChange={(e) => handleInput(e.target.value)}
+            placeholder="0"
+            className="w-16 appearance-none bg-transparent text-center font-display text-base font-extrabold text-ink-900 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          />
+          <span className="text-sm font-bold text-ink-500" aria-hidden>L</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => step(0.5)}
+          aria-label={`Increase ${label}`}
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700 transition hover:bg-brand-100 active:scale-90"
+        >
+          <Plus className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {LITRE_PRESETS.map((preset) => {
+          const active = value.trim() !== '' && Math.abs(current - preset.litres) < 0.001
+          return (
+            <button
+              key={preset.label}
+              type="button"
+              aria-label={`${label} ${preset.label}`}
+              aria-pressed={active}
+              onClick={() => onChange(String(preset.litres))}
+              className={`rounded-full px-2.5 py-1 text-xs font-semibold transition active:scale-95 ${
+                active
+                  ? 'bg-brand-500 text-white shadow-sm shadow-brand-500/25'
+                  : 'bg-white text-ink-700 ring-1 ring-ink-200 hover:ring-brand-300'
+              }`}
+            >
+              {preset.label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function MilkForm({ userId, onAdd, onSaved }: { userId: string; onAdd: (input: MilkEntryInput) => void; onSaved?: () => void }) {
   const toast = useToast()
   const saved = readSavedPrice(userId, 'milk')
   const [animalName, setAnimalName] = useState('')
@@ -489,10 +535,11 @@ function MilkForm({ userId, onAdd }: { userId: string; onAdd: (input: MilkEntryI
     setEvening('')
     setCost('')
     setError('')
+    onSaved?.()
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4 rounded-2xl bg-ink-50/60 p-4" noValidate>
+    <form onSubmit={submit} className="grid gap-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Animal name">
           <input className="input" value={animalName} onChange={(e) => { setAnimalName(e.target.value); setError('') }} placeholder="e.g. Lakshmi" />
@@ -501,10 +548,10 @@ function MilkForm({ userId, onAdd }: { userId: string; onAdd: (input: MilkEntryI
           <input type="date" className="input" value={date} onChange={(e) => { setDate(e.target.value); setError('') }} />
         </Field>
         <Field label="Morning litres">
-          <input type="number" min={0} step="0.1" inputMode="decimal" className="input" value={morning} onChange={(e) => { setMorning(e.target.value); setError('') }} placeholder="0" />
+          <LitresStepper label="Morning litres" value={morning} onChange={(value) => { setMorning(value); setError('') }} />
         </Field>
         <Field label="Evening litres">
-          <input type="number" min={0} step="0.1" inputMode="decimal" className="input" value={evening} onChange={(e) => { setEvening(e.target.value); setError('') }} placeholder="0" />
+          <LitresStepper label="Evening litres" value={evening} onChange={(value) => { setEvening(value); setError('') }} />
         </Field>
         <Field label="Price per litre (₹)">
           <input type="number" min={0} step="0.5" inputMode="decimal" className="input" value={price} onChange={(e) => { setPrice(e.target.value); setError('') }} placeholder="e.g. 45" />
@@ -541,7 +588,7 @@ interface EggEntryInput {
   cost?: number
 }
 
-function EggForm({ userId, onAdd }: { userId: string; onAdd: (input: EggEntryInput) => void }) {
+function EggForm({ userId, onAdd, onSaved }: { userId: string; onAdd: (input: EggEntryInput) => void; onSaved?: () => void }) {
   const toast = useToast()
   const saved = readSavedPrice(userId, 'egg')
   const [variant, setVariant] = useState<PoultryVariant>(POULTRY_VARIANTS[0])
@@ -577,10 +624,11 @@ function EggForm({ userId, onAdd }: { userId: string; onAdd: (input: EggEntryInp
     setEggCount('')
     setCost('')
     setError('')
+    onSaved?.()
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4 rounded-2xl bg-ink-50/60 p-4" noValidate>
+    <form onSubmit={submit} className="grid gap-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Poultry variant">
           <select className="input" value={variant} onChange={(e) => setVariant(e.target.value as PoultryVariant)}>
@@ -627,7 +675,7 @@ interface LivestockEntryInput {
   cost?: number
 }
 
-function LivestockForm({ onAdd }: { onAdd: (input: LivestockEntryInput) => void }) {
+function LivestockForm({ onAdd, onSaved }: { onAdd: (input: LivestockEntryInput) => void; onSaved?: () => void }) {
   const toast = useToast()
   const [date, setDate] = useState(todayISO())
   const [count, setCount] = useState('1')
@@ -659,10 +707,11 @@ function LivestockForm({ onAdd }: { onAdd: (input: LivestockEntryInput) => void 
     setRevenue('')
     setCost('')
     setError('')
+    onSaved?.()
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4 rounded-2xl bg-ink-50/60 p-4" noValidate>
+    <form onSubmit={submit} className="grid gap-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Date">
           <input type="date" className="input" value={date} onChange={(e) => { setDate(e.target.value); setError('') }} />

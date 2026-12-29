@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, CalendarClock, CalendarDays, Check, ClipboardList, PawPrint, Plus, SmilePlus, Stethoscope, Trash2, Wifi, WifiOff, X } from 'lucide-react'
+import { ArrowLeft, CalendarClock, CalendarDays, Check, ClipboardList, PawPrint, Pencil, Plus, SmilePlus, Stethoscope, Trash2, Wifi, WifiOff, X } from 'lucide-react'
 import PetPicker from '../components/PetPicker'
 import EmptyState from '../components/EmptyState'
 import Modal from '../components/Modal'
@@ -18,6 +18,7 @@ import {
   savePreferredReminderTime,
 } from '../lib/notifications'
 import { FARM_PET_TYPES } from '../data'
+import type { Vaccine } from '../types'
 import { daysUntil, formatDate, formatTimeLabel, todayISO, vaccineStatus, type VaccineStatus } from '../lib/utils'
 
 const BADGE: Record<VaccineStatus, { label: (d: number) => string; cls: string }> = {
@@ -47,6 +48,7 @@ export default function Vaccination({
   const [pickingDate, setPickingDate] = useState(false)
   const [promptDate, setPromptDate] = useState<string | null>(null)
   const [pendingName, setPendingName] = useState('')
+  const [editingVaccine, setEditingVaccine] = useState<Vaccine | null>(null)
 
   const pet = pets.find((p) => p.id === petId) ?? pets[0]
 
@@ -74,11 +76,13 @@ export default function Vaccination({
     setPickingDate(false)
     setPromptDate(null)
     setPendingName('')
+    setEditingVaccine(null)
   }
 
   const startAdd = (name = '') => {
     setPendingName(name)
     setPromptDate(null)
+    setEditingVaccine(null)
     setPickingDate(true)
     toast(name ? `Select a date on the calendar for ${name}.` : `Select a date on the calendar to add an entry for ${pet.name}.`)
     window.setTimeout(() => {
@@ -92,15 +96,43 @@ export default function Vaccination({
     setPendingName('')
   }
 
-  const chooseDate = (date: string) => {
+  const openEdit = (record: Vaccine) => {
     setPickingDate(false)
-    setPromptDate(date)
+    setPromptDate(null)
+    setPendingName('')
+    setEditingVaccine(record)
+  }
+
+  const chooseDate = (date: string) => {
+    if (pickingDate) {
+      setPickingDate(false)
+      setPromptDate(date)
+      return
+    }
+    const existing = records.find((record) => record.dueDate === date)
+    if (existing) {
+      openEdit(existing)
+    } else {
+      setPromptDate(date)
+      setPendingName('')
+    }
+  }
+
+  const deleteRecord = (record: Vaccine) => {
+    removeVaccine(record.id)
+    toast(farm ? 'Calendar entry removed' : 'Vaccine removed')
+  }
+
+  const markRecordDone = (record: Vaccine) => {
+    updateVaccine(record.id, { givenDate: todayISO() })
+    toast(`${record.name} marked as done`)
   }
 
   const openRecords = () => {
     setPickingDate(false)
     setPromptDate(null)
     setPendingName('')
+    setEditingVaccine(null)
     setView('records')
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
   }
@@ -148,34 +180,7 @@ export default function Vaccination({
                 action={<button type="button" className="btn-primary" onClick={addFromRecords}>{farm ? 'Add first entry' : 'Add first vaccine'}</button>}
               />
             ) : (
-              <ul className="grid gap-3">
-                {records.map((r, i) => {
-                  const status = vaccineStatus(r)
-                  const days = daysUntil(r.dueDate)
-                  return (
-                    <li key={r.id} style={{ animationDelay: `${i * 50}ms` }} className="card flex animate-fade-up flex-wrap items-center gap-x-4 gap-y-3 p-4">
-                      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${r.emoji ? 'bg-white text-2xl leading-none shadow-sm ring-1 ring-ink-100' : status === 'done' ? 'bg-leaf-100 text-leaf-600' : 'bg-ink-50 text-ink-700'}`}>
-                        {r.emoji ? <span aria-hidden>{r.emoji}</span> : status === 'done' ? <Check className="h-5 w-5" /> : <CalendarDays className="h-5 w-5" />}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold">{r.name}</p>
-                        <p className="text-sm text-ink-500">{r.givenDate ? `Given on ${formatDate(r.givenDate)}` : `Due on ${formatDate(r.dueDate)}`}</p>
-                      </div>
-                      <span className={`chip ${BADGE[status].cls}`}>{BADGE[status].label(days)}</span>
-                      <div className="flex gap-2">
-                        {!r.givenDate && (
-                          <button type="button" className="btn-ghost px-3 py-2" onClick={() => { updateVaccine(r.id, { givenDate: todayISO() }); toast(`${r.name} marked as done`) }}>
-                            <Check className="h-4 w-4" /> Mark done
-                          </button>
-                        )}
-                        <button type="button" className="rounded-xl p-2.5 text-ink-500 transition hover:bg-red-50 hover:text-red-600" aria-label={`Delete ${r.name}`} onClick={() => { removeVaccine(r.id); toast('Vaccine removed') }}>
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
+              <CalendarRecordsList records={records} onEdit={openEdit} onDelete={deleteRecord} onMarkDone={markRecordDone} />
             )}
           </section>
         </>
@@ -241,6 +246,24 @@ export default function Vaccination({
                 )}
                 <VaccineCalendar key={pet.id} vaccines={records} petName={pet.name} onDateClick={chooseDate} />
               </div>
+
+              <div className="order-5 grid min-w-0 gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold">Records</h2>
+                  {records.length > 0 && (
+                    <span className="text-xs font-semibold text-ink-500">
+                      {records.length} {records.length === 1 ? 'entry' : 'entries'}
+                    </span>
+                  )}
+                </div>
+                {records.length === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-ink-200 bg-white px-4 py-4 text-sm text-ink-500">
+                    No records pinned yet. Select a date on the calendar to add one.
+                  </p>
+                ) : (
+                  <CalendarRecordsList records={records} onEdit={openEdit} onDelete={deleteRecord} onMarkDone={markRecordDone} />
+                )}
+              </div>
             </section>
           </div>
         </>
@@ -271,6 +294,37 @@ export default function Vaccination({
                 closePrompt()
               }
               return ok
+            }}
+          />
+        )}
+      </Modal>
+
+      <Modal open={editingVaccine !== null} onClose={() => setEditingVaccine(null)} title={`Edit entry for ${pet.name}`}>
+        {editingVaccine && (
+          <CalendarEntryForm
+            key={editingVaccine.id}
+            initialEntry={editingVaccine}
+            petName={pet.name}
+            submitLabel="Save"
+            onCancel={() => setEditingVaccine(null)}
+            onDelete={async () => {
+              const record = editingVaccine
+              await removeVaccine(record.id)
+              toast(farm ? 'Calendar entry removed' : 'Vaccine removed')
+              setEditingVaccine(null)
+            }}
+            onSave={async (entry) => {
+              const record = editingVaccine
+              await updateVaccine(record.id, {
+                name: entry.name,
+                dueDate: entry.dueDate,
+                emoji: entry.emoji ?? '',
+                reminder: entry.reminder,
+                reminderTime: entry.reminderTime ?? '',
+              })
+              toast(`${entry.emoji ? `${entry.emoji} ` : ''}${entry.name} saved for ${formatDate(entry.dueDate)}`)
+              setEditingVaccine(null)
+              return true
             }}
           />
         )}
@@ -307,24 +361,74 @@ interface CalendarEntryDraft {
   reminderTime?: string
 }
 
-function CalendarEntryForm({ initialDate, petName, initialName, onSave, onCancel }: {
-  initialDate: string
+function CalendarRecordsList({ records, onEdit, onDelete, onMarkDone }: {
+  records: Vaccine[]
+  onEdit: (record: Vaccine) => void
+  onDelete: (record: Vaccine) => void
+  onMarkDone: (record: Vaccine) => void
+}) {
+  return (
+    <ul className="grid gap-3">
+      {records.map((r, i) => {
+        const status = vaccineStatus(r)
+        const days = daysUntil(r.dueDate)
+        return (
+          <li key={r.id} style={{ animationDelay: `${Math.min(i, 6) * 40}ms` }} className="card flex animate-fade-up flex-wrap items-center gap-x-4 gap-y-3 p-4">
+            <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${r.emoji ? 'bg-white text-2xl leading-none shadow-sm ring-1 ring-ink-100' : status === 'done' ? 'bg-leaf-100 text-leaf-600' : 'bg-ink-50 text-ink-700'}`}>
+              {r.emoji ? <span aria-hidden>{r.emoji}</span> : status === 'done' ? <Check className="h-5 w-5" /> : <CalendarDays className="h-5 w-5" />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">
+                {r.name} <span className="font-normal text-ink-500">· {formatDate(r.dueDate)}</span>
+              </p>
+              <p className="text-sm text-ink-500">{r.givenDate ? `Given on ${formatDate(r.givenDate)}` : `Due on ${formatDate(r.dueDate)}`}</p>
+            </div>
+            <span className={`chip ${BADGE[status].cls}`}>{BADGE[status].label(days)}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              {!r.givenDate && (
+                <button type="button" className="btn-ghost px-3 py-2" onClick={() => onMarkDone(r)}>
+                  <Check className="h-4 w-4" /> Mark done
+                </button>
+              )}
+              <button type="button" className="btn-ghost px-3 py-2" aria-label={`Edit ${r.name}`} onClick={() => onEdit(r)}>
+                <Pencil className="h-4 w-4" /> Edit
+              </button>
+              <button type="button" className="rounded-xl p-2.5 text-ink-500 transition hover:bg-red-50 hover:text-red-600" aria-label={`Delete ${r.name}`} onClick={() => onDelete(r)}>
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function CalendarEntryForm({ initialDate, initialEntry, petName, initialName = '', onSave, onCancel, onDelete, submitLabel }: {
+  initialDate?: string
+  initialEntry?: Vaccine
   petName: string
-  initialName: string
+  initialName?: string
   onSave: (entry: CalendarEntryDraft) => Promise<boolean>
   onCancel: () => void
+  onDelete?: () => Promise<void>
+  submitLabel?: string
 }) {
   const { user } = useAuth()
   const [savedPreferred] = useState(() => loadPreferredReminderTime(user?.id))
-  const [name, setName] = useState(initialName)
-  const [emoji, setEmoji] = useState('')
-  const [reminder, setReminder] = useState(true)
-  const [date, setDate] = useState(initialDate)
-  const [time, setTime] = useState(() => (isValidReminderTime(savedPreferred) ? savedPreferred : '09:00'))
+  const [name, setName] = useState(initialEntry?.name ?? initialName)
+  const [emoji, setEmoji] = useState(initialEntry?.emoji ?? '')
+  const [reminder, setReminder] = useState(initialEntry ? (initialEntry.reminder ?? true) : true)
+  const [date, setDate] = useState(initialEntry?.dueDate ?? initialDate ?? todayISO())
+  const [time, setTime] = useState(() => {
+    if (isValidReminderTime(initialEntry?.reminderTime)) return initialEntry!.reminderTime!
+    return isValidReminderTime(savedPreferred) ? savedPreferred : '09:00'
+  })
   const [alwaysUseTime, setAlwaysUseTime] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const today = todayISO()
   const isPastDate = Boolean(date) && date < today
@@ -333,7 +437,8 @@ function CalendarEntryForm({ initialDate, petName, initialName, onSave, onCancel
   const cleanName = name.trim()
   const dateValid = /^\d{4}-\d{2}-\d{2}$/.test(date)
   const timeValid = !reminderOn || isValidReminderTime(effectiveTime)
-  const canSave = Boolean(cleanName) && dateValid && timeValid && !busy
+  const working = busy || deleting
+  const canSave = Boolean(cleanName) && dateValid && timeValid && !working
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -353,6 +458,18 @@ function CalendarEntryForm({ initialDate, petName, initialName, onSave, onCancel
     if (!ok) {
       setBusy(false)
       setError('Could not save this entry. Please try again.')
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!onDelete || working) return
+    setError('')
+    setDeleting(true)
+    try {
+      await onDelete()
+    } catch {
+      setDeleting(false)
+      setError('Could not delete this entry. Please try again.')
     }
   }
 
@@ -471,10 +588,15 @@ function CalendarEntryForm({ initialDate, petName, initialName, onSave, onCancel
               Always use this time
             </label>
           )}
-          <div className="ml-auto flex gap-3">
-            <button type="button" className="btn-ghost" onClick={onCancel} disabled={busy}>Cancel</button>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+            {onDelete && (
+              <button type="button" className="btn-danger px-3.5 py-2" onClick={handleDelete} disabled={working}>
+                <Trash2 className="h-4 w-4" /> {deleting ? 'Deleting…' : 'Delete'}
+              </button>
+            )}
+            <button type="button" className="btn-ghost" onClick={onCancel} disabled={working}>Cancel</button>
             <button type="submit" className="btn-primary" disabled={!canSave}>
-              {busy ? 'Saving…' : 'Pin entry'}
+              {busy ? 'Saving…' : (submitLabel ?? (initialEntry ? 'Save' : 'Pin entry'))}
             </button>
           </div>
         </div>

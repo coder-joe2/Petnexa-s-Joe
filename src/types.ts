@@ -136,6 +136,8 @@ export interface Post {
   id: string
   author: string
   authorId?: string
+  /** Public workspace role shown as a badge on community posts. */
+  authorRole?: SignupRole
   text: string
   tag: string
   time: string

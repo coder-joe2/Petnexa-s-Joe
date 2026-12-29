@@ -263,6 +263,9 @@ export function localApiRequest<T>(path: string, method = 'GET', body?: unknown)
       if (!store.pets.some((p) => p.id === petId)) throw new LocalApiError(404, 'Pet not found.')
       const vaccine: Vaccine = { id: randomHex(12), petId, name, dueDate }
       if (typeof payload.givenDate === 'string' && payload.givenDate) vaccine.givenDate = payload.givenDate
+      if (typeof payload.emoji === 'string' && payload.emoji.trim()) vaccine.emoji = payload.emoji.trim()
+      if (typeof payload.reminder === 'boolean') vaccine.reminder = payload.reminder
+      if (typeof payload.reminderTime === 'string' && payload.reminderTime) vaccine.reminderTime = payload.reminderTime
       store.vaccines.push(vaccine)
       saveStore(store)
       return clone(vaccine) as T
@@ -271,7 +274,7 @@ export function localApiRequest<T>(path: string, method = 'GET', body?: unknown)
       const store = getStore()
       const vaccine = store.vaccines.find((v) => v.id === parts[1])
       if (!vaccine) throw new LocalApiError(404, 'Vaccine not found.')
-      for (const key of ['name', 'dueDate', 'givenDate'] as const) {
+      for (const key of ['name', 'dueDate', 'givenDate', 'emoji', 'reminder', 'reminderTime'] as const) {
         if (payload[key] !== undefined) (vaccine as unknown as Record<string, unknown>)[key] = payload[key]
       }
       saveStore(store)
@@ -301,6 +304,7 @@ export function localApiRequest<T>(path: string, method = 'GET', body?: unknown)
         id: randomHex(12),
         authorId: store.user.id,
         author: store.user.name,
+        authorRole: store.user.accountType === 'farmer' || store.user.role === 'farmer' ? 'farmer' : 'pet_owner',
         text,
         tag: typeof payload.tag === 'string' && payload.tag ? payload.tag : 'Question',
         time: now(),

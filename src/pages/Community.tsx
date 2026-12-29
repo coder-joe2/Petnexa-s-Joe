@@ -122,15 +122,24 @@ function Feed() {
       {posts.map((p, i) => {
         const liked = p.likedBy.includes(user.id)
         const open = openId === p.id
+        const postIsFarmer = p.authorRole === 'farmer' || (!p.authorRole && p.authorId === user.id && farmer)
         return (
           <article key={p.id} style={{ animationDelay: `${Math.min(i, 5) * 60}ms` }} className="card animate-fade-up p-4 sm:p-5">
-            <header className="flex items-center gap-3">
+            <header className="flex items-start gap-3">
               <span className="grid h-10 w-10 place-items-center rounded-full bg-ink-900 text-sm font-bold text-white">{initials(p.author)}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{p.author}</p>
                 <p className="text-xs text-ink-500">{timeAgo(p.time)}</p>
               </div>
-              <span className="chip bg-brand-100 text-brand-700">{p.tag}</span>
+              <div className="flex shrink-0 flex-col items-end gap-1.5">
+                <span
+                  className={`chip ${postIsFarmer ? 'bg-leaf-100 text-leaf-600' : 'bg-brand-100 text-brand-700'}`}
+                  data-role-badge={postIsFarmer ? 'farmer' : 'pet_owner'}
+                >
+                  {postIsFarmer ? 'Farmer' : 'Pet Owner'}
+                </span>
+                <span className="chip bg-ink-100 text-ink-700">{p.tag}</span>
+              </div>
             </header>
             <p className="mt-3 whitespace-pre-wrap text-ink-800">{p.text}</p>
             <footer className="mt-4 flex gap-2 border-t border-ink-100 pt-3">

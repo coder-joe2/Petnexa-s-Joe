@@ -19,15 +19,15 @@ const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString(
 
 export const SEED_POSTS: Post[] = [
   {
-    id: 'p1', author: 'Meera R.', text: 'Bruno finished his DHPP booster today and was brave the whole time. Treats were involved.',
+    id: 'p1', author: 'Meera R.', authorRole: 'pet_owner', text: 'Bruno finished his DHPP booster today and was brave the whole time. Treats were involved.',
     tag: 'Health', time: hoursAgo(3), likedBy: ['a', 'b', 'c'], comments: [{ id: 'c1', author: 'Karthik', text: 'Great job Bruno!' }],
   },
   {
-    id: 'p2', author: 'Arun K.', text: 'Looking for a good groomer near Fairlands for a long-haired cat. Any recommendations?',
+    id: 'p2', author: 'Arun K.', authorRole: 'pet_owner', text: 'Looking for a good groomer near Fairlands for a long-haired cat. Any recommendations?',
     tag: 'Question', time: hoursAgo(9), likedBy: ['a'], comments: [],
   },
   {
-    id: 'p3', author: 'Divya S.', text: 'Reminder: monsoon is the season for ticks. Check paws and ears after every walk.',
+    id: 'p3', author: 'Divya S.', authorRole: 'farmer', text: 'Reminder: monsoon is the season for ticks. Check paws and ears after every walk.',
     tag: 'Tips', time: hoursAgo(26), likedBy: ['a', 'b', 'c', 'd', 'e'], comments: [],
   },
 ]

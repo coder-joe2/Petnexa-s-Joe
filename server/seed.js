@@ -12,9 +12,9 @@ export async function seedIfEmpty() {
   }
   if ((await Post.estimatedDocumentCount()) === 0) {
     await Post.insertMany([
-      { author: 'Meera R.', tag: 'Health', text: 'Bruno finished his DHPP booster today and was brave the whole time. Treats were involved.', likedBy: ['a', 'b', 'c'], comments: [{ author: 'Karthik', text: 'Great job Bruno!' }], createdAt: hoursAgo(3) },
-      { author: 'Arun K.', tag: 'Question', text: 'Looking for a good groomer near Fairlands for a long-haired cat. Any recommendations?', likedBy: ['a'], createdAt: hoursAgo(9) },
-      { author: 'Divya S.', tag: 'Tips', text: 'Reminder: monsoon is the season for ticks. Check paws and ears after every walk.', likedBy: ['a', 'b', 'c', 'd', 'e'], createdAt: hoursAgo(26) },
+      { author: 'Meera R.', authorRole: 'pet_owner', tag: 'Health', text: 'Bruno finished his DHPP booster today and was brave the whole time. Treats were involved.', likedBy: ['a', 'b', 'c'], comments: [{ author: 'Karthik', text: 'Great job Bruno!' }], createdAt: hoursAgo(3) },
+      { author: 'Arun K.', authorRole: 'pet_owner', tag: 'Question', text: 'Looking for a good groomer near Fairlands for a long-haired cat. Any recommendations?', likedBy: ['a'], createdAt: hoursAgo(9) },
+      { author: 'Divya S.', authorRole: 'farmer', tag: 'Tips', text: 'Reminder: monsoon is the season for ticks. Check paws and ears after every walk.', likedBy: ['a', 'b', 'c', 'd', 'e'], createdAt: hoursAgo(26) },
     ])
   }
   if ((await Alert.estimatedDocumentCount()) === 0) {

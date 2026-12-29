@@ -95,6 +95,8 @@ const commentSchema = new Schema({ author: String, text: String }, { toJSON: jso
 const postSchema = new Schema({
   authorId: String,
   author: String,
+  // Public workspace role at the time of posting, used for Pet Owner / Farmer badges.
+  authorRole: { type: String, enum: ['pet_owner', 'farmer'], default: 'pet_owner' },
   text: String,
   tag: String,
   likedBy: { type: [String], default: [] },
