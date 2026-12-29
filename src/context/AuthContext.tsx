@@ -13,7 +13,7 @@ import {
   updateProfile as updateFirebaseProfile,
   type User as FirebaseUser,
 } from 'firebase/auth'
-import type { PetType, User } from '../types'
+import type { PetType, SignupRole, User } from '../types'
 import { ApiError, api, errorText, getToken, setToken } from '../lib/api'
 import { clearCachedAccount, readCachedUser, writeCachedUser } from '../lib/cache'
 import { clearNotifications, clearPreferredReminderTime, ensureWelcomeNotification } from '../lib/notifications'
@@ -21,6 +21,8 @@ import { resetSessionSync, seedSession, startSessionSync } from '../lib/sessionS
 import { firebaseAuth, googleProvider } from '../lib/firebase'
 import { PASSWORD_RULES_ERROR } from '../lib/password'
 import { replaceRouteUrl } from '../hooks/useRoute'
+import { homeRouteFor } from '../lib/roles'
+import { clearFarmActivityStorage } from '../lib/farmActivities'
 import { useToast } from './ToastContext'
 
 export interface SignupInput {
@@ -29,6 +31,7 @@ export interface SignupInput {
   phone: string
   city: string
   password: string
+  role: SignupRole
   petName?: string
   petType?: PetType
 }
@@ -41,6 +44,7 @@ export interface GoogleProfileHint {
   city?: string
   petName?: string
   petType?: PetType
+  role?: SignupRole
 }
 
 interface AuthContextValue {
@@ -169,16 +173,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const startSession = useCallback((res: AuthResponse, nextRoute: 'addpet') => {
+  const startSession = useCallback((res: AuthResponse) => {
     setToken(res.token)
     seedSession(res.token, res.user)
     if (res.created) ensureWelcomeNotification(res.user.id)
     writeCachedUser(res.user)
     setLoading(false)
     setUser(res.user)
-    replaceRouteUrl(nextRoute)
+    replaceRouteUrl(homeRouteFor(res.user))
     // When already inside the authed Shell (for example a reset from Profile > Security),
-    // notify the mounted router so it opens Add Pet immediately.
+    // notify the mounted router so it opens the role's home page immediately.
     window.dispatchEvent(new PopStateEvent('popstate'))
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
   }, [])
@@ -197,7 +201,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(true)
         try {
           const res = await exchangeFirebase(result.user)
-          if (!cancelled) startSession(res, 'addpet')
+          if (!cancelled) startSession(res)
         } catch (e) {
           if (!cancelled) {
             await signOut(firebaseAuth).catch(() => {})
@@ -226,12 +230,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         name: input.name,
         phone: input.phone,
         city: input.city,
+        role: input.role,
         petName: input.petName,
         petType: input.petType,
       })
       // A brand-new Firebase email/password signup always gets the in-app welcome greeting.
       ensureWelcomeNotification(res.user.id)
-      startSession(res, 'addpet')
+      startSession(res)
       return null
     } catch (e) {
       if (fbUser) {
@@ -254,7 +259,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const credential = await signInWithEmailAndPassword(firebaseAuth, cleanEmail, password)
       try {
         const res = await exchangeFirebase(credential.user, { password })
-        startSession(res, 'addpet')
+        startSession(res)
         return null
       } catch (e) {
         // The API rejects a stale Firebase password after an in-app OTP reset, so never
@@ -272,7 +277,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const res = await api<AuthResponse>('/auth/login', 'POST', { email: cleanEmail, password })
         await signOut(firebaseAuth).catch(() => {})
-        startSession(res, 'addpet')
+        startSession(res)
         return null
       } catch (apiErr) {
         return errorText(apiErr)
@@ -288,8 +293,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (hint?.city?.trim()) extra.city = hint.city.trim()
       if (hint?.petName?.trim()) extra.petName = hint.petName.trim()
       if (hint?.petType) extra.petType = hint.petType
+      if (hint?.role) extra.role = hint.role
       const res = await exchangeFirebase(fbUser, extra)
-      startSession(res, 'addpet')
+      startSession(res)
       return null
     } catch (e) {
       await signOut(firebaseAuth).catch(() => {})
@@ -341,7 +347,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await api<AuthResponse>('/auth/reset-password', 'POST', { email, otp, password })
       // The custom OTP reset changes the API password; sign out any stale Firebase session.
       await signOut(firebaseAuth).catch(() => {})
-      startSession(res, 'addpet')
+      startSession(res)
       return null
     } catch (e) {
       return errorText(e)
@@ -426,6 +432,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             .finally(() => { void signOut(firebaseAuth).catch(() => {}) })
         }
         try { localStorage.removeItem(`vetzora:cart:${user.id}`) } catch { /* ignore */ }
+        clearFarmActivityStorage(user.id)
         clearNotifications(user.id)
         clearPreferredReminderTime(user.id)
         clearCachedAccount(user.id)

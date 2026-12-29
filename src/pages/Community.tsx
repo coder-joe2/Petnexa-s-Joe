@@ -1,42 +1,48 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Baby, Bell, BellRing, Heart, MapPin, MessageCircle, Plus, Send, ShoppingBag, type LucideIcon } from 'lucide-react'
+import { Baby, Bell, BellRing, Heart, MapPin, MessageCircle, Plus, Send, ShoppingBag, Sparkles, type LucideIcon } from 'lucide-react'
 import Modal from '../components/Modal'
 import Field from '../components/Field'
 import PetAvatar from '../components/PetAvatar'
 import Store from './Store'
+import AIAnalyzer from './AIAnalyzer'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { api, errorText } from '../lib/api'
+import { isFarmer } from '../lib/roles'
 import { PET_TYPES } from '../data'
 import type { LitterAlert, PetType, Post } from '../types'
 import { initials, timeAgo } from '../lib/utils'
 
 const TAGS = ['Question', 'Health', 'Tips', 'Story']
 
-type CommunityTab = 'feed' | 'alerts' | 'store'
+type CommunityTab = 'feed' | 'alerts' | 'store' | 'analyzer'
 const SECTIONS: { key: CommunityTab; label: string; icon: LucideIcon }[] = [
   { key: 'feed', label: 'Feed', icon: MessageCircle },
   { key: 'alerts', label: 'Newborn Alerts', icon: Baby },
   { key: 'store', label: 'Store', icon: ShoppingBag },
+  { key: 'analyzer', label: 'AI Analyzer', icon: Sparkles },
 ]
 
 export default function Community() {
+  const { user } = useAuth()
   const [tab, setTab] = useState<CommunityTab>('feed')
+  const sections = isFarmer(user) ? SECTIONS.filter((section) => section.key !== 'alerts') : SECTIONS
+  const activeTab = sections.some((section) => section.key === tab) ? tab : 'feed'
 
   return (
     <div className="container-x py-10">
       <div className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 sm:pb-0" role="tablist" aria-label="Community sections">
-        {SECTIONS.map(({ key, label, icon: Icon }) => (
+        {sections.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
             type="button"
             role="tab"
             id={`community-tab-${key}`}
-            aria-selected={tab === key}
+            aria-selected={activeTab === key}
             aria-controls={`community-panel-${key}`}
             onClick={() => setTab(key)}
             className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold transition min-[360px]:px-4 ${
-              tab === key ? 'bg-ink-900 text-white shadow' : 'bg-white text-ink-700 ring-1 ring-ink-100 hover:ring-ink-300'
+              activeTab === key ? 'bg-ink-900 text-white shadow' : 'bg-white text-ink-700 ring-1 ring-ink-100 hover:ring-ink-300'
             }`}
           >
             <Icon className="hidden h-4 w-4 min-[390px]:block" />
@@ -44,10 +50,11 @@ export default function Community() {
           </button>
         ))}
       </div>
-      <div id={`community-panel-${tab}`} role="tabpanel" aria-labelledby={`community-tab-${tab}`} className="motion-safe:animate-fade-in">
-        {tab === 'feed' && <Feed />}
-        {tab === 'alerts' && <Alerts />}
-        {tab === 'store' && <Store embedded />}
+      <div id={`community-panel-${activeTab}`} role="tabpanel" aria-labelledby={`community-tab-${activeTab}`} className="motion-safe:animate-fade-in">
+        {activeTab === 'feed' && <Feed />}
+        {activeTab === 'alerts' && <Alerts />}
+        {activeTab === 'store' && <Store embedded />}
+        {activeTab === 'analyzer' && <AIAnalyzer embedded />}
       </div>
     </div>
   )
@@ -56,6 +63,7 @@ export default function Community() {
 function Feed() {
   const { user } = useAuth()
   const toast = useToast()
+  const farmer = isFarmer(user)
   const [posts, setPosts] = useState<Post[] | null>(null)
   const [text, setText] = useState('')
   const [tag, setTag] = useState(TAGS[0])
@@ -100,7 +108,7 @@ function Feed() {
   return (
     <div className="mx-auto grid max-w-2xl gap-4">
       <form onSubmit={publish} className="card animate-fade-up p-4 sm:p-5">
-        <textarea className="input min-h-20 resize-y" value={text} onChange={(e) => setText(e.target.value)} placeholder="Share something with other pet parents…" maxLength={400} />
+        <textarea className="input min-h-20 resize-y" value={text} onChange={(e) => setText(e.target.value)} placeholder={farmer ? 'Share something with the community…' : 'Share something with other pet parents…'} maxLength={400} />
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1.5">
             {TAGS.map((t) => (

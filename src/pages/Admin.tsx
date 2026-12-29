@@ -86,7 +86,7 @@ function Dashboard() {
   )
 }
 
-interface AdminUser { id: string; name: string; email: string; city?: string; role: 'user' | 'admin' | 'owner'; blocked?: boolean }
+interface AdminUser { id: string; name: string; email: string; city?: string; role: 'user' | 'pet_owner' | 'farmer' | 'admin' | 'owner'; blocked?: boolean }
 
 const randomPassword = () => {
   // At least one of each kind, to satisfy the site's password rules.
@@ -125,7 +125,8 @@ function Users() {
           </div>
           <select className="input" aria-label="Role" value={form.role} onChange={(e) => set('role', e.target.value)}>
             <option value="admin">Admin</option>
-            <option value="user">User</option>
+            <option value="pet_owner">Pet Owner</option>
+            <option value="farmer">Farmer</option>
           </select>
           <button className="btn-primary">Create account</button>
         </form>
@@ -142,12 +143,13 @@ function Users() {
               u.email,
               u.city || '-',
               isOwner && u.role !== 'owner' ? (
-                <select className="input py-1.5" aria-label={`Role of ${u.email}`} style={{ minWidth: 110 }} value={u.role} onChange={(e) => void run(`/admin/users/${u.id}`, 'PATCH', { role: e.target.value })}>
-                  <option value="user">User</option>
+                <select className="input py-1.5" aria-label={`Role of ${u.email}`} style={{ minWidth: 120 }} value={u.role} onChange={(e) => void run(`/admin/users/${u.id}`, 'PATCH', { role: e.target.value })}>
+                  <option value="pet_owner">Pet Owner</option>
+                  <option value="farmer">Farmer</option>
                   <option value="admin">Admin</option>
                 </select>
-              ) : u.role,
-              u.role === 'owner' || (!isOwner && u.role !== 'user') ? '-' : (
+              ) : u.role === 'pet_owner' ? 'Pet Owner' : u.role,
+              u.role === 'owner' || (!isOwner && u.role === 'admin') ? '-' : (
                 <div className="flex gap-2">
                   <button className={small} onClick={() => void run(`/admin/users/${u.id}`, 'PATCH', { blocked: !u.blocked })}>{u.blocked ? 'Unblock' : 'Block'}</button>
                   {isOwner && <button className={small} onClick={() => resetPass(u)}>New password</button>}

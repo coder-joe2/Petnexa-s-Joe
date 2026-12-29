@@ -9,6 +9,7 @@ import { PetProvider } from './context/PetContext'
 import { NotificationProvider } from './context/NotificationContext'
 import { CartProvider } from './context/CartContext'
 import { useRoute, type Route } from './hooks/useRoute'
+import { canAccessRoute, homeRouteFor } from './lib/roles'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
 import Features from './pages/Features'
@@ -24,13 +25,18 @@ import PublicPet from './pages/PublicPet'
 import Admin from './pages/Admin'
 import TempPassword from './pages/TempPassword'
 import PrivacyPolicy from './pages/PrivacyPolicy'
+import AddFarmPet from './pages/farmer/AddFarmPet'
+import FarmCalendar from './pages/farmer/Calendar'
+import ActivityTracker from './pages/farmer/ActivityTracker'
 
 function Shell() {
   const { route, go, replace } = useRoute()
   const { user } = useAuth()
-  const isAdmin = user?.role === 'admin' || user?.role === 'owner'
-  // The entry view ("/", "/home", "/addpet" or auth paths) is the Add Pet tab for signed-in users.
-  const shellRoute: Route = route === 'home' || route === 'login' || route === 'register' || (route === 'admin' && !isAdmin) ? 'addpet' : route
+  const homeRoute = homeRouteFor(user)
+  const isEntryRoute = route === 'home' || route === 'login' || route === 'register'
+  // Entry views open the role's home page; any route outside the account's
+  // workspace is redirected to that same role home, so roles stay isolated.
+  const shellRoute: Route = isEntryRoute || !canAccessRoute(user, route) ? homeRoute : route
 
   // Canonicalize the URL without adding a history entry so back/swipe-back keeps the exact entry.
   useEffect(() => {
@@ -38,19 +44,22 @@ function Shell() {
   }, [shellRoute, route, replace])
 
   const pages: Record<Route, JSX.Element> = {
-    home: <AddPet onNavigate={go} />,
+    home: homeRoute === 'farm-addpet' ? <AddFarmPet /> : <AddPet onNavigate={go} />,
     features: <Features onNavigate={go} />,
     about: <About onNavigate={go} />,
     addpet: <AddPet onNavigate={go} />,
     vaccination: <Vaccination onNavigate={go} />,
     emergency: <EmergencyQR onNavigate={go} />,
+    'farm-addpet': <AddFarmPet />,
+    calendar: <FarmCalendar onNavigate={go} />,
+    activity: <ActivityTracker />,
     community: <Community />,
     store: <Store />,
     analyzer: <AIAnalyzer />,
     profile: <Profile onNavigate={go} />,
     admin: <Admin />,
-    login: <AddPet onNavigate={go} />,
-    register: <AddPet onNavigate={go} />,
+    login: homeRoute === 'farm-addpet' ? <AddFarmPet /> : <AddPet onNavigate={go} />,
+    register: homeRoute === 'farm-addpet' ? <AddFarmPet /> : <AddPet onNavigate={go} />,
     'privacy-policy': <PrivacyPolicy />,
   }
 

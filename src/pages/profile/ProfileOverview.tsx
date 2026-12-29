@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useCart } from '../../context/CartContext'
 import { usePets } from '../../context/PetContext'
 import type { Route } from '../../hooks/useRoute'
+import { isFarmer } from '../../lib/roles'
 import { daysUntil, formatDate, vaccineStatus } from '../../lib/utils'
 
 export default function ProfileOverview({ onNavigate }: { onNavigate: (r: Route) => void }) {
@@ -11,11 +12,12 @@ export default function ProfileOverview({ onNavigate }: { onNavigate: (r: Route)
   const { count, products } = useCart()
   if (!user) return null
 
+  const farmer = isFarmer(user)
   const upcoming = vaccines.filter((v) => !v.givenDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 5)
   const balanceLoading = products === null
   const stats = [
-    { label: 'Pets', value: pets.length, icon: PawPrint, tone: 'bg-brand-100 text-brand-700' },
-    { label: 'Vaccines done', value: vaccines.filter((v) => v.givenDate).length, icon: Syringe, tone: 'bg-leaf-100 text-leaf-600' },
+    { label: farmer ? 'Farm animals' : 'Pets', value: pets.length, icon: PawPrint, tone: 'bg-brand-100 text-brand-700' },
+    { label: farmer ? 'Care done' : 'Vaccines done', value: vaccines.filter((v) => v.givenDate).length, icon: Syringe, tone: 'bg-leaf-100 text-leaf-600' },
     { label: 'Pending', value: upcoming.length === 0 ? 0 : vaccines.filter((v) => !v.givenDate).length, icon: CalendarClock, tone: 'bg-amber-100 text-amber-700' },
     { label: 'In cart', value: count, icon: ShoppingCart, tone: 'bg-sky-100 text-sky-700', loading: balanceLoading },
   ]
@@ -48,8 +50,8 @@ export default function ProfileOverview({ onNavigate }: { onNavigate: (r: Route)
       <div className="grid gap-5 sm:gap-6">
         <section className="card p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
-            <h3 className="min-w-0 font-bold">Next vaccinations</h3>
-            <button className="shrink-0 text-sm font-semibold text-brand-600 hover:underline" onClick={() => onNavigate('vaccination')}>Open tracker</button>
+            <h3 className="min-w-0 font-bold">{farmer ? 'Upcoming calendar' : 'Next vaccinations'}</h3>
+            <button className="shrink-0 text-sm font-semibold text-brand-600 hover:underline" onClick={() => onNavigate(farmer ? 'calendar' : 'vaccination')}>{farmer ? 'Open calendar' : 'Open tracker'}</button>
           </div>
           {upcoming.length === 0 ? <p className="text-sm text-ink-500">Nothing pending right now.</p> : (
             <ul className="grid gap-3">

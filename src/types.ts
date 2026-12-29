@@ -1,4 +1,45 @@
-export type PetType = 'Dog' | 'Cat' | 'Bird' | 'Rabbit' | 'Other'
+export type PetType =
+  | 'Dog' | 'Cat' | 'Bird' | 'Rabbit' | 'Other'
+  | 'Cow' | 'Bull / Ox' | 'Buffalo' | 'Goat' | 'Sheep' | 'Pig'
+  | 'Chicken / Poultry' | 'Duck' | 'Quail' | 'Turkey'
+
+/** Roles a person can choose when signing up. */
+export type SignupRole = 'pet_owner' | 'farmer'
+/** Stored account roles. Legacy 'user' accounts are treated as pet owners. */
+export type UserRole = SignupRole | 'admin' | 'owner' | 'user'
+
+export type FarmAnimalType =
+  | 'cow' | 'bull_ox' | 'buffalo' | 'goat' | 'sheep' | 'chicken'
+  | 'duck' | 'quail' | 'turkey' | 'pig' | 'rabbit'
+
+export type FarmActivityKind = 'milk' | 'egg' | 'livestock'
+export type PoultryVariant = 'Naattu Kozhi' | 'Broiler' | 'Layer'
+
+export interface FarmActivityEntry {
+  id: string
+  date: string
+  createdAt: string
+  animalName?: string
+  morningLitres?: number
+  eveningLitres?: number
+  pricePerLitre?: number
+  variant?: PoultryVariant
+  eggCount?: number
+  pricePerEgg?: number
+  count?: number
+  notes?: string
+  revenue: number
+  cost?: number
+}
+
+export interface FarmActivity {
+  id: string
+  name: string
+  animalType: FarmAnimalType
+  entries: FarmActivityEntry[]
+  createdAt: string
+  updatedAt?: string
+}
 
 export interface User {
   id: string
@@ -8,7 +49,7 @@ export interface User {
   city: string
   avatar?: string
   savedAlerts?: string[]
-  role?: 'user' | 'admin' | 'owner'
+  role?: UserRole
   mustChangePassword?: boolean
   createdAt: string
 }

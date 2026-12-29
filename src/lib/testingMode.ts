@@ -16,6 +16,7 @@ interface TestingStore {
   vaccines: Vaccine[]
   posts: Post[]
   alerts: LitterAlert[]
+  activities?: import('../types').FarmActivity[]
   passwordUpdatedAt?: string
 }
 
@@ -57,6 +58,7 @@ function createSeedStore(): TestingStore {
       phone: '9876543210',
       city: 'Salem',
       savedAlerts: [],
+      role: 'pet_owner',
       createdAt: now,
     },
     pets: [
@@ -345,6 +347,20 @@ export function localApiRequest<T>(path: string, method = 'GET', body?: unknown)
       store.alerts.unshift(alert)
       saveStore(store)
       return clone(alert) as T
+    }
+  }
+
+  // farm activities
+  if (parts[0] === 'activities') {
+    if (parts.length === 1 && verb === 'GET') {
+      return clone(getStore().activities ?? []) as T
+    }
+    if (parts.length === 1 && verb === 'PUT') {
+      const store = getStore()
+      const activities = Array.isArray(payload.activities) ? clone(payload.activities) : []
+      store.activities = activities as import('../types').FarmActivity[]
+      saveStore(store)
+      return { ok: true } as T
     }
   }
 

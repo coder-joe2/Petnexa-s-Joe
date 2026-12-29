@@ -13,6 +13,7 @@ import pub from './routes/public.js'
 import ai from './routes/ai.js'
 import admin from './routes/admin.js'
 import products from './routes/products.js'
+import activities from './routes/activities.js'
 
 export function createApp() {
   const app = express()
@@ -36,6 +37,7 @@ export function createApp() {
   app.use('/api/ai', ai)
   app.use('/api/admin', admin)
   app.use('/api/products', products)
+  app.use('/api/activities', activities)
 
   const petCareChatLimiter = rateLimit({
     windowMs: 60 * 1000,

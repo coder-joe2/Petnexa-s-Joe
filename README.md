@@ -12,7 +12,7 @@ Pet vaccination tracker with a vaccine calendar, emergency collar QR (dynamic li
 ### 1. MongoDB Atlas
 
 1. Create a free cluster at [mongodb.com/atlas](https://www.mongodb.com/atlas).
-2. Under **Database Access**, create a database user (username + password).
+2. Under **Database Access**, create a database user (username + password). This is separate from your MongoDB Atlas website login; the app authenticates this user against `admin` and stores its data in `petnexa`.
 3. Under **Network Access**, add your current IP address (or `0.0.0.0/0` while testing).
 4. Copy the cluster host from **Connect → Drivers**, for example `cluster0.ab1cd.mongodb.net` (without `mongodb+srv://`).
 

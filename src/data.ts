@@ -2,7 +2,12 @@ import type { LitterAlert, PetType, Post, Product } from './types'
 
 export const PET_TYPES: PetType[] = ['Dog', 'Cat', 'Bird', 'Rabbit', 'Other']
 
-export const VACCINE_SUGGESTIONS: Record<PetType, string[]> = {
+export const FARM_PET_TYPES: PetType[] = [
+  'Cow', 'Bull / Ox', 'Buffalo', 'Goat', 'Sheep', 'Pig',
+  'Chicken / Poultry', 'Duck', 'Quail', 'Turkey', 'Rabbit',
+]
+
+export const VACCINE_SUGGESTIONS: Partial<Record<PetType, string[]>> = {
   Dog: ['Rabies', 'DHPP (Distemper, Parvo)', 'Leptospirosis', 'Bordetella'],
   Cat: ['Rabies', 'FVRCP (Feline triple)', 'FeLV'],
   Bird: ['Polyomavirus', "Pacheco's disease"],

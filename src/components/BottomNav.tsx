@@ -1,5 +1,7 @@
-import { PawPrint, QrCode, Syringe, User as UserIcon, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, ClipboardList, PawPrint, QrCode, Syringe, User as UserIcon, Users, type LucideIcon } from 'lucide-react'
 import type { Route } from '../hooks/useRoute'
+import { useAuth } from '../context/AuthContext'
+import { isFarmer } from '../lib/roles'
 
 interface Props {
   route: Route
@@ -15,15 +17,26 @@ interface NavItem {
 }
 
 export default function BottomNav({ route, onNavigate }: Props) {
+  const { user } = useAuth()
+  const farmer = isFarmer(user)
   const addPetActive = route === 'addpet' || route === 'home' || route === 'login' || route === 'register'
+  const farmPetActive = route === 'farm-addpet' || route === 'home' || route === 'login' || route === 'register'
 
-  const items: NavItem[] = [
-    { key: 'addpet', label: 'Add Pet', icon: PawPrint, active: addPetActive, onClick: () => onNavigate('addpet') },
-    { key: 'vaccination', label: 'Vaccination', icon: Syringe, active: route === 'vaccination', onClick: () => onNavigate('vaccination') },
-    { key: 'community', label: 'Community', icon: Users, active: route === 'community', onClick: () => onNavigate('community') },
-    { key: 'emergency', label: 'Emergency QR Code', icon: QrCode, active: route === 'emergency', onClick: () => onNavigate('emergency') },
-    { key: 'profile', label: 'Profile', icon: UserIcon, active: route === 'profile', onClick: () => onNavigate('profile') },
-  ]
+  const items: NavItem[] = farmer
+    ? [
+        { key: 'farm-addpet', label: 'Add Farm Pet', icon: PawPrint, active: farmPetActive, onClick: () => onNavigate('farm-addpet') },
+        { key: 'calendar', label: 'Calendar', icon: CalendarDays, active: route === 'calendar', onClick: () => onNavigate('calendar') },
+        { key: 'community', label: 'Community', icon: Users, active: route === 'community', onClick: () => onNavigate('community') },
+        { key: 'activity', label: 'Activity', icon: ClipboardList, active: route === 'activity', onClick: () => onNavigate('activity') },
+        { key: 'profile', label: 'Profile', icon: UserIcon, active: route === 'profile', onClick: () => onNavigate('profile') },
+      ]
+    : [
+        { key: 'addpet', label: 'Add Pet', icon: PawPrint, active: addPetActive, onClick: () => onNavigate('addpet') },
+        { key: 'vaccination', label: 'Vaccination', icon: Syringe, active: route === 'vaccination', onClick: () => onNavigate('vaccination') },
+        { key: 'community', label: 'Community', icon: Users, active: route === 'community', onClick: () => onNavigate('community') },
+        { key: 'emergency', label: 'Emergency QR Code', icon: QrCode, active: route === 'emergency', onClick: () => onNavigate('emergency') },
+        { key: 'profile', label: 'Profile', icon: UserIcon, active: route === 'profile', onClick: () => onNavigate('profile') },
+      ]
 
   return (
     <nav

@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
-import { Alert, PasswordResetOtp, Pet, Post, Product, User, Vaccine } from '../models.js'
+import { Activity, Alert, PasswordResetOtp, Pet, Post, Product, User, Vaccine } from '../models.js'
 import { requireAdmin, requireAuth, requireOwner } from '../middleware.js'
 import { roleOf } from '../roles.js'
 import { validatePassword } from '../passwordRules.js'
@@ -41,7 +41,7 @@ r.post('/users', requireOwner, async (req, res) => {
   }
   await User.create({
     name, email, phone: '', city: '',
-    role: role === 'admin' ? 'admin' : 'user',
+    role: role === 'admin' ? 'admin' : role === 'farmer' ? 'farmer' : 'pet_owner',
     mustChangePassword: true,
     passwordHash: await bcrypt.hash(password, 10),
   })
@@ -57,7 +57,9 @@ r.patch('/users/:id', async (req, res) => {
   if (req.role !== 'owner' && (role !== undefined || password !== undefined || user.role === 'admin')) {
     return res.status(403).json({ error: 'Only the owner can do this.' })
   }
-  if (role === 'admin' || role === 'user') user.role = role
+  if (role === 'admin' || role === 'pet_owner' || role === 'farmer' || role === 'user') {
+    user.role = role === 'user' ? 'pet_owner' : role
+  }
   if (typeof blocked === 'boolean') user.blocked = blocked
   if (password !== undefined) {
     if (validatePassword(password)) return res.status(400).json({ error: validatePassword(password) })
@@ -76,6 +78,7 @@ r.delete('/users/:id', requireOwner, async (req, res) => {
   await Promise.all([
     Pet.deleteMany({ ownerId: user._id }),
     Vaccine.deleteMany({ ownerId: user._id }),
+    Activity.deleteMany({ ownerId: user._id }),
     PasswordResetOtp.deleteMany({ userId: user._id }),
     user.deleteOne(),
   ])

@@ -17,6 +17,7 @@ import {
   loadPreferredReminderTime,
   savePreferredReminderTime,
 } from '../lib/notifications'
+import { FARM_PET_TYPES } from '../data'
 import { daysUntil, formatDate, formatTimeLabel, todayISO, vaccineStatus, type VaccineStatus } from '../lib/utils'
 
 const BADGE: Record<VaccineStatus, { label: (d: number) => string; cls: string }> = {
@@ -26,7 +27,16 @@ const BADGE: Record<VaccineStatus, { label: (d: number) => string; cls: string }
   upcoming: { label: (d) => `Due in ${d} days`, cls: 'bg-sky-100 text-sky-700' },
 }
 
-export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => void }) {
+export default function Vaccination({
+  onNavigate,
+  variant = 'pet',
+}: {
+  onNavigate: (r: Route) => void
+  variant?: 'pet' | 'farm'
+}) {
+  const farm = variant === 'farm'
+  const homeRoute: Route = farm ? 'farm-addpet' : 'addpet'
+  const addLabel = farm ? 'Add Calendar Entry' : 'Add Vaccination'
   const { pets, vaccines, updatePet, addVaccine, updateVaccine, removeVaccine } = usePets()
   const toast = useToast()
   const online = useOnline()
@@ -43,7 +53,12 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
   if (!pet) {
     return (
       <div className="container-x py-10">
-        <EmptyState icon={PawPrint} title="Add a pet first" text="Vaccination records are kept for each pet. Add your first pet from the Add Pet tab." action={<button className="btn-primary" onClick={() => onNavigate('addpet')}>Add a pet</button>} />
+        <EmptyState
+          icon={PawPrint}
+          title={farm ? 'Add a farm animal first' : 'Add a pet first'}
+          text={farm ? 'Calendar entries are kept for each farm animal. Add your first animal from the Add Farm Pet tab.' : 'Vaccination records are kept for each pet. Add your first pet from the Add Pet tab.'}
+          action={<button className="btn-primary" onClick={() => onNavigate(homeRoute)}>{farm ? 'Add farm animal' : 'Add a pet'}</button>}
+        />
       </div>
     )
   }
@@ -120,17 +135,17 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
 
           <section className="grid min-w-0 gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-bold">Vaccination Records</h2>
+              <h2 className="text-lg font-bold">{farm ? 'Calendar Records' : 'Vaccination Records'}</h2>
               <button type="button" className="btn-primary px-4 py-2" onClick={addFromRecords}>
-                <Plus className="h-4 w-4" /> Add Vaccination
+                <Plus className="h-4 w-4" /> {addLabel}
               </button>
             </div>
             {records.length === 0 ? (
               <EmptyState
                 icon={CalendarClock}
-                title={`No vaccines logged for ${pet.name}`}
-                text="Add the shots already given and the ones coming up."
-                action={<button type="button" className="btn-primary" onClick={addFromRecords}>Add first vaccine</button>}
+                title={farm ? `No calendar entries logged for ${pet.name}` : `No vaccines logged for ${pet.name}`}
+                text={farm ? 'Add care dates, treatments and reminders for this animal.' : 'Add the shots already given and the ones coming up.'}
+                action={<button type="button" className="btn-primary" onClick={addFromRecords}>{farm ? 'Add first entry' : 'Add first vaccine'}</button>}
               />
             ) : (
               <ul className="grid gap-3">
@@ -171,7 +186,7 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
             <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
               {statusChip}
               <button type="button" className="btn-primary px-4 py-2" onClick={() => startAdd()}>
-                <Plus className="h-4 w-4" /> Add Vaccination
+                <Plus className="h-4 w-4" /> {addLabel}
               </button>
             </div>
           </div>
@@ -192,13 +207,13 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
                   className="btn-dark min-w-0 flex-1 px-3 py-2.5 text-[13px] leading-tight lg:px-4"
                 >
                   <ClipboardList className="h-4 w-4 shrink-0" />
-                  <span>Vaccination Records</span>
+                  <span>{farm ? 'Calendar Records' : 'Vaccination Records'}</span>
                 </button>
               </div>
 
               {!pet.birthDate && (
                 <div className="order-2 animate-fade-up rounded-2xl bg-sky-100 p-4 text-sky-800">
-                  <p className="text-sm font-medium">Add {pet.name}&rsquo;s date of birth (edit the pet) to see due dates.</p>
+                  <p className="text-sm font-medium">Add {pet.name}&rsquo;s date of birth (edit the {farm ? 'animal' : 'pet'}) to see due dates.</p>
                   <button className="btn-primary mt-3 w-full" onClick={() => setEditingPet(true)} aria-haspopup="dialog">
                     <CalendarDays className="h-4 w-4" /> Add Birth Date
                   </button>
@@ -207,7 +222,9 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
 
               <p className="order-3 flex animate-fade-up items-start gap-2 rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-700">
                 <Stethoscope className="mt-0.5 h-4 w-4 shrink-0" />
-                These are general suggestions only. Please check with your vet once before any vaccine.
+                {farm
+                  ? 'These are general reminders only. Please check with your vet before any treatment or care date.'
+                  : 'These are general suggestions only. Please check with your vet once before any vaccine.'}
               </p>
             </aside>
 
@@ -259,11 +276,15 @@ export default function Vaccination({ onNavigate }: { onNavigate: (r: Route) => 
         )}
       </Modal>
 
-      <Modal open={editingPet} onClose={() => setEditingPet(false)} title="Edit pet">
+      <Modal open={editingPet} onClose={() => setEditingPet(false)} title={farm ? 'Edit farm animal' : 'Edit pet'}>
         {editingPet && (
           <PetForm
             key={pet.id}
             initial={pet}
+            types={farm ? FARM_PET_TYPES : undefined}
+            nameLabel={farm ? 'Animal name' : 'Pet name'}
+            namePlaceholder={farm ? 'e.g. Lakshmi' : 'e.g. Bruno'}
+            submitLabel={farm ? 'Save farm animal' : 'Save pet'}
             onCancel={() => setEditingPet(false)}
             onSave={async (data) => {
               if (await updatePet(pet.id, data)) {

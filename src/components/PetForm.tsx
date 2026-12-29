@@ -1,17 +1,33 @@
 import { useState, type FormEvent } from 'react'
 import Field from './Field'
 import { PET_TYPES } from '../data'
-import type { Pet } from '../types'
+import type { Pet, PetType } from '../types'
 import { todayISO } from '../lib/utils'
 
 type PetInput = Omit<Pet, 'id' | 'emergency'>
 
-interface Props { initial?: Pet; onSave: (data: PetInput) => void; onCancel: () => void }
+interface Props {
+  initial?: Pet
+  onSave: (data: PetInput) => void
+  onCancel: () => void
+  types?: PetType[]
+  nameLabel?: string
+  namePlaceholder?: string
+  submitLabel?: string
+}
 
-export default function PetForm({ initial, onSave, onCancel }: Props) {
+export default function PetForm({
+  initial,
+  onSave,
+  onCancel,
+  types = PET_TYPES,
+  nameLabel = 'Pet name',
+  namePlaceholder = 'e.g. Bruno',
+  submitLabel,
+}: Props) {
   const [form, setForm] = useState<PetInput>({
     name: initial?.name ?? '',
-    type: initial?.type ?? 'Dog',
+    type: initial?.type ?? types[0] ?? 'Dog',
     breed: initial?.breed ?? '',
     gender: initial?.gender ?? 'Male',
     birthDate: initial?.birthDate ?? '',
@@ -28,13 +44,13 @@ export default function PetForm({ initial, onSave, onCancel }: Props) {
 
   return (
     <form onSubmit={submit} className="grid gap-4" noValidate>
-      <Field label="Pet name" error={error}>
-        <input className="input" value={form.name} onChange={(e) => { set('name', e.target.value); setError('') }} placeholder="e.g. Bruno" autoFocus />
+      <Field label={nameLabel} error={error}>
+        <input className="input" value={form.name} onChange={(e) => { set('name', e.target.value); setError('') }} placeholder={namePlaceholder} autoFocus />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Type">
           <select className="input" value={form.type} onChange={(e) => set('type', e.target.value as Pet['type'])}>
-            {PET_TYPES.map((t) => <option key={t}>{t}</option>)}
+            {types.map((t) => <option key={t}>{t}</option>)}
           </select>
         </Field>
         <Field label="Gender">
@@ -52,7 +68,7 @@ export default function PetForm({ initial, onSave, onCancel }: Props) {
       </Field>
       <div className="mt-2 flex justify-end gap-3">
         <button type="button" onClick={onCancel} className="btn-ghost">Cancel</button>
-        <button type="submit" className="btn-primary">{initial ? 'Save changes' : 'Add pet'}</button>
+        <button type="submit" className="btn-primary">{initial ? 'Save changes' : (submitLabel ?? 'Add pet')}</button>
       </div>
     </form>
   )

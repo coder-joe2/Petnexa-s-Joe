@@ -1,20 +1,24 @@
 import { useState, type FormEvent } from 'react'
-import { Eye, EyeOff, Lock, Mail, MapPin, Phone, ShieldCheck, Syringe, User, Cloud } from 'lucide-react'
+import { Eye, EyeOff, Lock, Mail, MapPin, PawPrint, Phone, ShieldCheck, Sprout, Syringe, User, Cloud } from 'lucide-react'
 import CollarTag from '../components/CollarTag'
 import Field from '../components/Field'
 import ForgotPasswordFlow from '../components/ForgotPasswordFlow'
 import Logo from '../components/Logo'
 import PasswordChecklist from '../components/PasswordChecklist'
 import { useAuth } from '../context/AuthContext'
-import { PET_TYPES } from '../data'
 import { PRIVACY_POLICY_HREF } from '../lib/legal'
 import { isStrongPassword, PASSWORD_RULES_ERROR } from '../lib/password'
-import type { PetType } from '../types'
+import type { SignupRole } from '../types'
 
 type Mode = 'login' | 'signup'
 type Errors = Record<string, string>
 
-const empty = { name: '', email: '', phone: '', city: '', password: '', confirm: '', petName: '', petType: 'Dog' as PetType }
+const empty = { name: '', email: '', phone: '', city: '', password: '', confirm: '', role: '' as SignupRole | '' }
+
+const ROLE_OPTIONS: { value: SignupRole; label: string; hint: string; icon: typeof PawPrint }[] = [
+  { value: 'pet_owner', label: 'Pet Owner', hint: 'Dogs, cats & small pets', icon: PawPrint },
+  { value: 'farmer', label: 'Farmer', hint: 'Milk, eggs & livestock', icon: Sprout },
+]
 
 export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) {
   const { login, signup, loginWithGoogle } = useAuth()
@@ -34,6 +38,12 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
     setFormError('')
   }
 
+  const setRole = (role: SignupRole) => {
+    setForm((f) => ({ ...f, role }))
+    setErrors((e) => ({ ...e, role: '' }))
+    setFormError('')
+  }
+
   const switchMode = (m: Mode) => {
     setMode(m)
     if (m !== 'signup') setAccepted(false)
@@ -47,6 +57,7 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) e.email = 'Enter a valid email address.'
     if (!form.password) e.password = 'Enter your password.'
     if (mode === 'signup') {
+      if (!form.role) e.role = 'Choose Pet Owner or Farmer to continue.'
       if (form.name.trim().length < 2) e.name = 'Enter your full name.'
       if (form.phone.replace(/\D/g, '').length < 10) e.phone = 'Enter a 10-digit phone number.'
       if (!form.city.trim()) e.city = 'Enter your city.'
@@ -65,17 +76,22 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
     const err =
       mode === 'login'
         ? await login(form.email, form.password)
-        : await signup({ name: form.name, email: form.email, phone: form.phone, city: form.city, password: form.password, petName: form.petName, petType: form.petType })
+        : await signup({ name: form.name, email: form.email, phone: form.phone, city: form.city, password: form.password, role: form.role as SignupRole })
     setBusy(false)
     if (err) setFormError(err)
   }
 
   const continueWithGoogle = async () => {
     if (busy || googleBusy) return
-    if (mode === 'signup' && !accepted) {
-      setFormError('')
-      setErrors((e) => ({ ...e, terms: 'Please agree to the Terms and Conditions and Privacy Policy.' }))
-      return
+    if (mode === 'signup') {
+      const e: Errors = {}
+      if (!accepted) e.terms = 'Please agree to the Terms and Conditions and Privacy Policy.'
+      if (!form.role) e.role = 'Choose Pet Owner or Farmer to continue.'
+      if (Object.keys(e).length) {
+        setFormError('')
+        setErrors((prev) => ({ ...prev, ...e }))
+        return
+      }
     }
     setFormError('')
     setGoogleBusy(true)
@@ -83,7 +99,7 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
     // account gets them straight away; existing accounts keep their saved profile.
     const err = await loginWithGoogle(
       mode === 'signup'
-        ? { name: form.name, phone: form.phone, city: form.city, petName: form.petName, petType: form.petType }
+        ? { name: form.name, phone: form.phone, city: form.city, role: form.role as SignupRole }
         : undefined,
     )
     setGoogleBusy(false)
@@ -113,8 +129,8 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
                 ]
               : [
                   [User, 'Create your account with your name, phone and city'],
-                  [Syringe, 'Add your pet and its vaccine dates'],
-                  [ShieldCheck, 'Download the QR tag and fix it to the collar'],
+                  [PawPrint, 'Add your pets or farm animals'],
+                  [ShieldCheck, 'Track care dates and daily farm activity'],
                 ]
             ).map(([Icon, text], i) => {
               const I = Icon as typeof Syringe
@@ -135,9 +151,9 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
             <h3 className="text-lg font-bold">Keep these handy</h3>
             <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-ink-300">
               <li>A phone number someone can reach you on</li>
-              <li>Your pet’s name and type</li>
-              <li>Past vaccine dates, if you have them</li>
-              <li>Your vet’s details for emergencies</li>
+              <li>Whether you are a Pet Owner or a Farmer</li>
+              <li>Your pet or farm animal names and types</li>
+              <li>Past vaccine or care dates, if you have them</li>
             </ul>
           </div>
         )}
@@ -152,7 +168,7 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
             <>
           <h1 className="text-3xl font-extrabold">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
           <p className="mt-1.5 text-ink-500">
-            {mode === 'login' ? 'Log in to manage your pets and their health.' : 'Tell us a little about you and your pet to get started.'}
+            {mode === 'login' ? 'Log in to manage your pets and their health.' : 'Choose your role and tell us a little about you to get started.'}
           </p>
 
           <div className="mt-6 grid grid-cols-2 rounded-xl bg-ink-100 p-1" role="tablist">
@@ -177,6 +193,52 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
                     <input className="input pl-10" value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Priya Raman" autoComplete="name" />
                   </div>
                 </Field>
+
+                <div className="grid gap-2">
+                  <p id="signup-role-label" className="text-sm font-semibold text-ink-800">
+                    I am signing up as <span className="text-red-500" aria-hidden>*</span>
+                  </p>
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="signup-role-label"
+                    aria-required="true"
+                    aria-invalid={Boolean(errors.role)}
+                    aria-describedby={errors.role ? 'signup-role-error' : undefined}
+                    className="grid grid-cols-2 gap-3"
+                  >
+                    {ROLE_OPTIONS.map(({ value, label, hint, icon: Icon }) => {
+                      const selected = form.role === value
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => setRole(value)}
+                          disabled={busy || googleBusy}
+                          className={`flex items-start gap-2.5 rounded-2xl border p-3 text-left transition ${
+                            selected
+                              ? 'border-brand-500 bg-brand-50 ring-2 ring-brand-500/20'
+                              : 'border-ink-200 bg-white hover:border-brand-300 hover:bg-ink-50'
+                          }`}
+                        >
+                          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${selected ? 'bg-brand-500 text-white' : 'bg-ink-50 text-ink-600'}`}>
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-bold text-ink-900">{label}</span>
+                            <span className="block text-xs leading-snug text-ink-500">{hint}</span>
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {errors.role && (
+                    <p id="signup-role-error" role="alert" className="text-xs font-medium text-red-600">
+                      {errors.role}
+                    </p>
+                  )}
+                </div>
               </div>
             )}
 
@@ -211,19 +273,10 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
             {mode === 'signup' && <PasswordChecklist value={form.password} />}
 
             {mode === 'signup' && (
-              <div className="grid animate-fade-up gap-4">
+              <div className="animate-fade-up">
                 <Field label="Confirm password" error={errors.confirm}>
                   <input type={show ? 'text' : 'password'} className="input" value={form.confirm} onChange={(e) => set('confirm', e.target.value)} placeholder="Repeat your password" autoComplete="new-password" />
                 </Field>
-                <div className="rounded-2xl border border-dashed border-ink-200 bg-white p-4">
-                  <p className="mb-3 text-sm font-semibold">Your first pet <span className="font-normal text-ink-500">(optional, you can add more later)</span></p>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <input className="input" value={form.petName} onChange={(e) => set('petName', e.target.value)} placeholder="Pet name" aria-label="Pet name" />
-                    <select className="input" value={form.petType} onChange={(e) => set('petType', e.target.value)} aria-label="Pet type">
-                      {PET_TYPES.map((t) => <option key={t}>{t}</option>)}
-                    </select>
-                  </div>
-                </div>
               </div>
             )}
 

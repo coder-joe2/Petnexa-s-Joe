@@ -24,7 +24,7 @@ function sizeLabel(bytes: number) {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
 
-export default function AIAnalyzer() {
+export default function AIAnalyzer({ embedded = false }: { embedded?: boolean }) {
   const toast = useToast()
   const input = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -133,8 +133,8 @@ export default function AIAnalyzer() {
   ) : null
 
   return (
-    <div className="container-x py-10">
-      <PageHeader icon={Sparkles} title="AI emotion analyzer" subtitle="Upload a short video of your pet and see what their body language suggests about their mood." />
+    <div className={embedded ? '' : 'container-x py-10'}>
+      {!embedded && <PageHeader icon={Sparkles} title="AI emotion analyzer" subtitle="Upload a short video of your pet and see what their body language suggests about their mood." />}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="card animate-fade-up p-5 sm:p-6">

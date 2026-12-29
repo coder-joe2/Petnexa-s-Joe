@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, CheckCheck, Clock, Home, Info, LayoutGrid, LogIn, LogOut, Menu, PawPrint, QrCode, ShoppingBag, ShoppingCart, ShieldCheck, Sparkles, Syringe, User as UserIcon, Users, X, type LucideIcon } from 'lucide-react'
+import { Bell, CalendarDays, CheckCheck, ClipboardList, Clock, Home, Info, LayoutGrid, LogIn, LogOut, Menu, PawPrint, QrCode, ShoppingBag, ShoppingCart, ShieldCheck, Sparkles, Syringe, User as UserIcon, Users, X, type LucideIcon } from 'lucide-react'
 import Logo from './Logo'
 import UserAvatar from './UserAvatar'
 import { useAuth } from '../context/AuthContext'
@@ -7,6 +7,7 @@ import { useCartOptional } from '../context/CartContext'
 import { useNotifications } from '../context/NotificationContext'
 import { isNotificationDelivered } from '../lib/notifications'
 import { formatDate, formatTimeLabel } from '../lib/utils'
+import { homeRouteFor, isFarmer } from '../lib/roles'
 import type { Route } from '../hooks/useRoute'
 
 export const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
@@ -16,6 +17,13 @@ export const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
   { route: 'community', label: 'Community', icon: Users },
   { route: 'store', label: 'Store', icon: ShoppingBag },
   { route: 'analyzer', label: 'AI Analyzer', icon: Sparkles },
+]
+
+export const FARMER_NAV: { route: Route; label: string; icon: LucideIcon }[] = [
+  { route: 'farm-addpet', label: 'Add Farm Pet', icon: PawPrint },
+  { route: 'calendar', label: 'Calendar', icon: CalendarDays },
+  { route: 'community', label: 'Community', icon: Users },
+  { route: 'activity', label: 'Activity', icon: ClipboardList },
 ]
 
 const PUBLIC_NAV: { route: Route; label: string; icon: LucideIcon }[] = [
@@ -132,16 +140,20 @@ function AuthedNavbar({ route, onNavigate }: Props) {
 
   if (!user) return null
 
-  const authedNav: { route: Route; label: string; icon: LucideIcon }[] = [
-    { route: 'addpet', label: 'Add Pet', icon: PawPrint },
-    ...NAV.slice(1),
-  ]
+  const farmer = isFarmer(user)
+  const homeRoute = homeRouteFor(user)
+  const authedNav: { route: Route; label: string; icon: LucideIcon }[] = farmer
+    ? FARMER_NAV
+    : [
+        { route: 'addpet', label: 'Add Pet', icon: PawPrint },
+        ...NAV.slice(1),
+      ]
   const isAdmin = user.role === 'admin' || user.role === 'owner'
 
   return (
     <header className="sticky top-0 z-40 border-b border-ink-100 bg-white/85 backdrop-blur-lg">
       <div className="container-x flex h-16 items-center justify-between gap-4">
-        <button onClick={() => onNavigate('addpet')} aria-label="Vetzora home">
+        <button onClick={() => onNavigate(homeRoute)} aria-label="Vetzora home">
           <Logo />
         </button>
 

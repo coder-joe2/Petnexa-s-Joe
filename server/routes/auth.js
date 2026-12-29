@@ -2,12 +2,12 @@ import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import crypto from 'node:crypto'
 import rateLimit from 'express-rate-limit'
-import { User, Pet, Vaccine, PasswordResetOtp } from '../models.js'
+import { User, Pet, Vaccine, Activity, PasswordResetOtp } from '../models.js'
 import { requireAuth, signToken } from '../middleware.js'
 import { toClient } from '../serialize.js'
 import { sendEmail } from '../email.js'
 import { validatePassword } from '../passwordRules.js'
-import { withRole } from '../roles.js'
+import { signupRole, withRole } from '../roles.js'
 import { verifyFirebaseIdToken } from '../firebase.js'
 
 const r = Router()
@@ -115,12 +115,14 @@ async function checkOtp(email, rawOtp) {
 }
 
 r.post('/signup', async (req, res) => {
-  const { name, email, phone, city, password, petName, petType } = req.body ?? {}
+  const { name, email, phone, city, password, petName, petType, role } = req.body ?? {}
   if (!name?.trim() || !email?.trim() || !password) {
     return res.status(400).json({ error: 'Fill all fields. Password is required.' })
   }
   const passwordIssue = validatePassword(password)
   if (passwordIssue) return res.status(400).json({ error: passwordIssue })
+  const chosenRole = signupRole(role)
+  if (!chosenRole) return res.status(400).json({ error: 'Choose Pet Owner or Farmer to continue.' })
   const mail = email.trim().toLowerCase()
   if (await User.exists({ email: mail })) {
     return res.status(409).json({ error: 'An account with this email already exists. Log in instead.' })
@@ -128,6 +130,7 @@ r.post('/signup', async (req, res) => {
   const user = await User.create({
     name: name.trim(), email: mail, phone: (phone ?? '').trim(), city: (city ?? '').trim(),
     passwordHash: await bcrypt.hash(password, 10),
+    role: chosenRole,
   })
   if (petName?.trim()) {
     await Pet.create({ ownerId: user.id, name: petName.trim(), type: petType || 'Dog', breed: '', gender: 'Male', birthDate: '' })
@@ -143,9 +146,13 @@ r.post('/signup', async (req, res) => {
  * server-side and the API still returns the app's own 30-day JWT.
  */
 r.post('/firebase', async (req, res) => {
-  const { idToken, name, phone, city, petName, petType, password, signUp } = req.body ?? {}
+  const { idToken, name, phone, city, petName, petType, password, signUp, role } = req.body ?? {}
   if (typeof idToken !== 'string' || !idToken.trim()) {
     return res.status(400).json({ error: 'Missing Firebase sign-in token.' })
+  }
+  const chosenRole = signupRole(role)
+  if (signUp === true && !chosenRole) {
+    return res.status(400).json({ error: 'Choose Pet Owner or Farmer to continue.' })
   }
 
   let decoded
@@ -235,6 +242,7 @@ r.post('/firebase', async (req, res) => {
         avatar: typeof decoded.picture === 'string' ? decoded.picture : '',
         firebaseUid: decoded.uid,
         passwordHash: isPasswordSignIn ? await bcrypt.hash(password, 10) : undefined,
+        role: chosenRole ?? 'pet_owner',
       })
       created = true
       const safePetName = cleanText(petName, 80)
@@ -442,6 +450,7 @@ r.delete('/account', requireAuth, async (req, res) => {
   await Promise.all([
     Pet.deleteMany({ ownerId: req.userId }),
     Vaccine.deleteMany({ ownerId: req.userId }),
+    Activity.deleteMany({ ownerId: req.userId }),
     PasswordResetOtp.deleteMany({ userId: req.userId }),
     User.findByIdAndDelete(req.userId),
   ])

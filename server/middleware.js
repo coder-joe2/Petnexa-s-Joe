@@ -40,7 +40,7 @@ export async function requireAdmin(req, res, next) {
   if (!process.env.JWT_SECRET) return res.status(503).json({ error: 'Admin panel is off. Set JWT_SECRET on the server.' })
   const user = await User.findById(req.userId).select('email role mustChangePassword').lean()
   const role = roleOf(user)
-  if (!user || role === 'user') return res.status(403).json({ error: 'Admin access only.' })
+  if (!user || (role !== 'admin' && role !== 'owner')) return res.status(403).json({ error: 'Admin access only.' })
   if (user.mustChangePassword) return res.status(403).json({ error: 'Change your temporary password first.' })
   req.role = role
   next()

@@ -32,7 +32,8 @@ const userSchema = new Schema({
   // Bumped on password changes/resets so tokens issued before the change stop working.
   tokenVersion: { type: Number, default: 0 },
   // The owner is chosen by the OWNER_EMAIL env variable, never stored or set from the website.
-  role: { type: String, enum: ['user', 'admin'], default: 'user' },
+  // 'user' stays in the enum so older accounts remain readable; roleOf maps them to pet_owner.
+  role: { type: String, enum: ['user', 'pet_owner', 'farmer', 'admin'], default: 'pet_owner' },
   blocked: { type: Boolean, default: false },
   mustChangePassword: { type: Boolean, default: false },
 }, opts)
@@ -124,6 +125,16 @@ const productSchema = new Schema({
 }, opts)
 
 export const Product = model('Product', productSchema)
+
+const activitySchema = new Schema({
+  ownerId: { type: Schema.Types.ObjectId, ref: 'User' },
+  name: String,
+  animalType: String,
+  entries: { type: [Schema.Types.Mixed], default: [] },
+}, opts)
+activitySchema.index({ ownerId: 1, createdAt: 1 })
+
+export const Activity = model('Activity', activitySchema)
 
 // Remembers one-time jobs, so deleted starter products do not come back on restart.
 export const Flag = model('Flag', new Schema({ _id: String }))

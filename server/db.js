@@ -13,7 +13,7 @@ export function mongoUri() {
     throw new Error('Open server/.env and fill MONGO_USERNAME, MONGO_PASSWORD and MONGO_HOST.')
   }
   const host = MONGO_HOST.replace(/^mongodb(\+srv)?:\/\//, '').replace(/\/.*$/, '')
-  return `mongodb+srv://${encodeURIComponent(MONGO_USERNAME)}:${encodeURIComponent(MONGO_PASSWORD)}@${host}/petnexa?retryWrites=true&w=majority`
+  return `mongodb+srv://${encodeURIComponent(MONGO_USERNAME)}:${encodeURIComponent(MONGO_PASSWORD)}@${host}/petnexa?retryWrites=true&w=majority&authSource=admin`
 }
 
 export async function connectDb() {
