@@ -132,7 +132,7 @@ function TagEditor({ pet }: { pet: Pet }) {
         <div className="animate-fade-up rounded-3xl bg-ink-900 p-6 text-white" style={{ animationDelay: '100ms' }}>
           <div className="mx-auto mb-4 h-3 w-3 rounded-full bg-ink-700" />
           <div ref={wrap} className="mx-auto w-fit rounded-2xl bg-white p-3">
-            <QRCodeCanvas value={link} size={220} level="M" includeMargin={false} fgColor="#0e2a30" />
+            <QRCodeCanvas value={link} size={1024} style={{ width: 220, height: 220 }} level="M" includeMargin fgColor="#0e2a30" />
           </div>
           <p className="mt-4 text-center font-display text-2xl font-extrabold">{pet.name}</p>
           <p className="text-center text-sm text-ink-300">Scan if found · {user?.phone}</p>
