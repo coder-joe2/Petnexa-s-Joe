@@ -8,7 +8,7 @@ import { toClient } from '../serialize.js'
 import { sendEmail } from '../email.js'
 import { validatePassword } from '../passwordRules.js'
 import { signupRole, withRole } from '../roles.js'
-import { verifyFirebaseIdToken } from '../firebase.js'
+import { isFirebaseAdminConfigured, verifyFirebaseIdToken } from '../firebase.js'
 
 const r = Router()
 
@@ -115,23 +115,22 @@ async function checkOtp(email, rawOtp) {
 }
 
 r.post('/signup', async (req, res) => {
-  const { name, email, phone, city, password, petName, petType, role } = req.body ?? {}
-  if (!name?.trim() || !email?.trim() || !password) {
-    return res.status(400).json({ error: 'Fill all fields. Password is required.' })
+  const { name, email, phone, city, password, petName, petType } = req.body ?? {}
+  if (!email?.trim() || !password) {
+    return res.status(400).json({ error: 'Enter your email and password.' })
   }
   const passwordIssue = validatePassword(password)
   if (passwordIssue) return res.status(400).json({ error: passwordIssue })
-  // Sign-up is minimal; the role is collected and saved during onboarding.
-  const chosenRole = signupRole(role) ?? 'pet_owner'
+  // Sign-up is minimal; name, role, phone and city are collected during onboarding.
   const mail = email.trim().toLowerCase()
   if (await User.exists({ email: mail })) {
     return res.status(409).json({ error: 'An account with this email already exists. Log in instead.' })
   }
   const user = await User.create({
-    name: name.trim(), email: mail, phone: (phone ?? '').trim(), city: (city ?? '').trim(),
+    name: cleanText(name, 80), email: mail, phone: (phone ?? '').trim(), city: (city ?? '').trim(),
     passwordHash: await bcrypt.hash(password, 10),
-    role: chosenRole,
-    accountType: chosenRole,
+    role: 'pet_owner',
+    accountType: 'pet_owner',
     onboardingCompleted: false,
   })
   if (petName?.trim()) {
@@ -151,6 +150,9 @@ r.post('/firebase', async (req, res) => {
   const { idToken, name, phone, city, petName, petType, password, signUp, role } = req.body ?? {}
   if (typeof idToken !== 'string' || !idToken.trim()) {
     return res.status(400).json({ error: 'Missing Firebase sign-in token.' })
+  }
+  if (!isFirebaseAdminConfigured()) {
+    return res.status(503).json({ error: 'Firebase Authentication is not configured on the server. Set FIREBASE_PROJECT_ID.' })
   }
   const chosenRole = signupRole(role)
 
@@ -220,7 +222,12 @@ r.post('/firebase', async (req, res) => {
         changed = true
       }
       if (!user.name) {
-        const fallbackName = cleanText(name, 80) || cleanText(decoded.name, 80) || email.split('@')[0]
+        // New accounts waiting for onboarding must enter their own name there; only
+        // legacy/returning accounts without a name fall back to their email prefix.
+        const fallbackName =
+          cleanText(name, 80) ||
+          cleanText(decoded.name, 80) ||
+          (user.onboardingCompleted === false ? '' : email.split('@')[0])
         if (fallbackName) {
           user.name = fallbackName
           changed = true
@@ -237,7 +244,9 @@ r.post('/firebase', async (req, res) => {
         const passwordIssue = validatePassword(password)
         if (passwordIssue) return res.status(400).json({ error: passwordIssue })
       }
-      const profileName = cleanText(name, 80) || cleanText(decoded.name, 80) || email.split('@')[0] || 'Vetzora user'
+      // Email/password signup sends no name so onboarding can collect it. Google
+      // accounts may use the name shared by the provider as a convenient prefill.
+      const profileName = cleanText(name, 80) || cleanText(decoded.name, 80)
       user = await User.create({
         name: profileName,
         email,

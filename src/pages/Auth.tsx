@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Eye, EyeOff, Lock, Mail, PawPrint, ShieldCheck, Syringe, User, Cloud } from 'lucide-react'
+import { Eye, EyeOff, Lock, Mail, PawPrint, ShieldCheck, Syringe, Cloud } from 'lucide-react'
 import CollarTag from '../components/CollarTag'
 import Field from '../components/Field'
 import ForgotPasswordFlow from '../components/ForgotPasswordFlow'
@@ -17,7 +17,7 @@ import { isStrongPassword, PASSWORD_RULES_ERROR } from '../lib/password'
 type Mode = 'login' | 'signup'
 type Errors = Record<string, string>
 
-const empty = { name: '', email: '', password: '', confirm: '' }
+const empty = { email: '', password: '', confirm: '' }
 
 export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) {
   const { login, signup, loginWithGoogle } = useAuth()
@@ -72,7 +72,6 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) e.email = 'Enter a valid email address.'
     if (!form.password) e.password = 'Enter your password.'
     if (mode === 'signup') {
-      if (form.name.trim().length < 2) e.name = 'Enter your full name.'
       if (!isStrongPassword(form.password)) e.password = PASSWORD_RULES_ERROR
       if (form.confirm !== form.password) e.confirm = 'Passwords do not match.'
     }
@@ -89,7 +88,7 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
     const err =
       mode === 'login'
         ? await login(form.email, form.password)
-        : await signup({ name: form.name, email: form.email, password: form.password })
+        : await signup({ email: form.email, password: form.password })
     setBusy(false)
     if (err) setFormError(err)
   }
@@ -110,11 +109,8 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
     setGoogleNotFound(false)
     setGoogleBusy(true)
     // Login only accepts an existing account; the sign-up tab allows creating one.
-    // Role, phone and city are collected later in onboarding.
-    const err = await loginWithGoogle(
-      mode === 'signup' && form.name.trim() ? { name: form.name } : undefined,
-      { signUp: mode === 'signup' },
-    )
+    // Name, role, phone and city are collected later in onboarding.
+    const err = await loginWithGoogle(undefined, { signUp: mode === 'signup' })
     setGoogleBusy(false)
     if (err) {
       setGoogleNotFound(err === GOOGLE_NOT_FOUND_MESSAGE)
@@ -144,7 +140,7 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
                   [Cloud, 'Pick up on any device with the same account'],
                 ]
               : [
-                  [User, 'Create your account with your name and email'],
+                  [Mail, 'Create your account with your email and password'],
                   [PawPrint, 'Tell us your role and add your first animal'],
                   [ShieldCheck, 'Track care dates and daily farm activity'],
                 ]
@@ -202,16 +198,6 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
           </div>
 
           <form onSubmit={submit} className="mt-6 grid gap-4" noValidate>
-            {mode === 'signup' && (
-              <div className="animate-fade-up">
-                <Field label="Full name" error={errors.name}>
-                  <div className="relative"><User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-300" />
-                    <input className="input pl-10" value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Priya Raman" autoComplete="name" />
-                  </div>
-                </Field>
-              </div>
-            )}
-
             <Field label="Email" error={errors.email}>
               <div className="relative"><Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-300" />
                 <input type="email" className="input pl-10" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="you@example.com" autoComplete="email" />

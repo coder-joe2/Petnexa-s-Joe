@@ -27,7 +27,7 @@ Copy `server/.env.example` to `server/.env` (never commit it). The database and 
 | `MONGO_HOST` | Atlas cluster host, for example `cluster0.ab1cd.mongodb.net` |
 | `MONGO_URI` | Optional full connection string that replaces the three values above |
 | `JWT_SECRET` | Optional signing secret for login tokens; if empty, one is derived from the DB password |
-| `FIREBASE_PROJECT_ID` | Firebase project used to verify Firebase ID tokens (default `petnexa-s`) |
+| `FIREBASE_PROJECT_ID` | Firebase project ID used to verify Firebase ID tokens; must match the website's `VITE_FIREBASE_PROJECT_ID` |
 | `GEMINI_API_KEY_ANALYZER` | Pet video emotion analysis |
 | `GEMINI_API_KEY_CHAT` | Vetzora-only help chat |
 | `GEMINI_VIDEO_MODEL`, `GEMINI_CHAT_MODEL` | Optional model overrides (default `gemini-3.5-flash-lite`) |
@@ -61,10 +61,13 @@ The root `.env.development` points local development at `http://localhost:4000/a
 
 ### Firebase Authentication
 
-The website uses Firebase Authentication for **Sign in with Google** and **Email/Password**. The Firebase web config lives in `src/lib/firebase.ts` (the web config is browser-safe) and can be overridden with `VITE_FIREBASE_*` values from `.env.example`.
+The website uses Firebase Authentication for **Sign in with Google** and **Email/Password**. No Firebase keys are hardcoded in source: copy `.env.example` to `.env` and fill the `VITE_FIREBASE_*` values from **Firebase Console → Project settings → Your apps → Web app config** (these values are browser-safe, but still deployment-specific).
 
+- **Local:** set `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, and `VITE_FIREBASE_MEASUREMENT_ID` in the root `.env`.
+- **GitHub Pages:** update the same names under **Settings → Secrets and variables → Actions → Variables**; `.github/workflows/deploy.yml` passes them to `npm run build`.
+- **API hosting (Render etc.):** set `FIREBASE_PROJECT_ID` to the same project ID as `VITE_FIREBASE_PROJECT_ID`; the server verifies ID tokens with `firebase-admin` (project ID only, no service-account key needed). If it is missing, `/api/auth/firebase` returns a configuration error instead of using a stale project.
 - In Firebase Console → **Authentication → Settings → Authorized domains**, add every site host you use (for example `localhost`, `coder-joe2.github.io`, and your production domain).
-- The website sends the Firebase ID token to `POST /api/auth/firebase`; the server verifies it with `firebase-admin` (project ID only, no service-account key needed) and creates/links the MongoDB user, then returns the app's 30-day JWT.
+- The website sends the Firebase ID token to `POST /api/auth/firebase`; the server verifies it and creates/links the MongoDB user, then returns the app's 30-day JWT. New accounts start with `onboardingCompleted: false` so the in-app onboarding runs.
 - Existing MongoDB accounts and the custom Gmail OTP reset / Profile Security password flows continue to work. If an in-app OTP reset changes the password, the API bcrypt hash becomes authoritative and any stale Firebase password is rejected on the next sign-in.
 
 ## GitHub Pages updates & cache busting
@@ -79,7 +82,7 @@ The website uses Firebase Authentication for **Sign in with Google** and **Email
 
 | Collection | Contents |
 | --- | --- |
-| `users` | Name, email, phone, city, avatar, saved litter-alert reminders, bcrypt password hash, linked `firebaseUid` |
+| `users` | Name, email, phone, city, avatar, saved litter-alert reminders, bcrypt password hash, linked `firebaseUid`, `onboardingCompleted` |
 | `pets` | Owner, pet details, emergency tag info, lost flag, random `publicId` for the QR link |
 | `vaccines` | Vaccine name, due date, given date, linked to a pet |
 | `posts` | Community posts, tag, likes (`likedBy`), embedded comments |
@@ -126,8 +129,8 @@ If a model name changes or is unavailable in your AI Studio project, update `GEM
 ## Go live
 
 - **API (Render or similar):** deploy the `server/` folder and set `MONGO_USERNAME`, `MONGO_PASSWORD`, `MONGO_HOST` (or `MONGO_URI`), `GEMINI_API_KEY_ANALYZER`, `GEMINI_API_KEY_CHAT`, `EMAIL_USER`, `EMAIL_PASS`, optional `JWT_SECRET`, and `FRONTEND_ORIGIN=https://your-site`. In Atlas → Network Access allow `0.0.0.0/0` so the host can connect.
-- **Website:** set `VITE_API_URL=https://your-api-host/api` in the environment used for `npm run build` (locally this is the root `.env`), run `npm run build`, and publish `dist/` (for example GitHub Pages via the included workflow). Add the deployed host under Firebase Console → Authentication → Settings → Authorized domains.
-- **API + Firebase:** set `FIREBASE_PROJECT_ID=petnexa-s` on the API host and redeploy the server so `/api/auth/firebase` is available.
+- **Website:** set `VITE_API_URL=https://your-api-host/api` plus all `VITE_FIREBASE_*` values (see `.env.example`) in the environment used for `npm run build` (locally the root `.env`, in CI the GitHub Actions repository Variables), run `npm run build`, and publish `dist/` (for example GitHub Pages via the included workflow). Add the deployed host under Firebase Console → Authentication → Settings → Authorized domains.
+- **API + Firebase:** set `FIREBASE_PROJECT_ID` to the same project ID as the website's `VITE_FIREBASE_PROJECT_ID` on the API host and redeploy the server so `/api/auth/firebase` can verify tokens.
 - **Security:** keep `server/.env`, both Gemini keys and the Gmail App Password private. Secrets shared in chat during setup should be rotated in Google AI Studio, Google Account App Passwords, and MongoDB Atlas before a public launch.
 
 ## Structure
@@ -148,7 +151,7 @@ server/
   loadEnv.js                always reads server/.env
 src/
   lib/api.ts                fetch helpers (Bearer token, JSON + multipart)
-  lib/firebase.ts           Firebase app config + Auth instance (Google / Email+Password)
+  lib/firebase.ts           env-driven Firebase config + lazy Auth instance (Google / Email+Password)
   lib/publicPets.ts         public QR pet lookup
   context/                  Auth, Pet (pets + vaccines), Cart, Toast
   components/VaccineCalendar.tsx   curved calendar with syringes on upcoming dates

@@ -10,7 +10,6 @@ import {
   signInWithRedirect,
   signOut,
   updatePassword,
-  updateProfile as updateFirebaseProfile,
   type User as FirebaseUser,
 } from 'firebase/auth'
 import type { PetType, SignupRole, User } from '../types'
@@ -18,7 +17,7 @@ import { ApiError, api, errorText, getToken, setToken } from '../lib/api'
 import { clearCachedAccount, readCachedUser, writeCachedUser } from '../lib/cache'
 import { clearNotifications, clearPreferredReminderTime, ensureWelcomeNotification } from '../lib/notifications'
 import { resetSessionSync, seedSession, startSessionSync } from '../lib/sessionSync'
-import { firebaseAuth, googleProvider } from '../lib/firebase'
+import { FIREBASE_CONFIG_ERROR, getFirebaseAuth, isFirebaseConfigured, googleProvider } from '../lib/firebase'
 import { PASSWORD_RULES_ERROR } from '../lib/password'
 import { replaceRouteUrl } from '../hooks/useRoute'
 import { homeRouteFor, isAdminRole, workspaceFor } from '../lib/roles'
@@ -26,14 +25,8 @@ import { clearFarmActivityStorage } from '../lib/farmActivities'
 import { useToast } from './ToastContext'
 
 export interface SignupInput {
-  name: string
   email: string
   password: string
-  phone?: string
-  city?: string
-  role?: SignupRole
-  petName?: string
-  petType?: PetType
 }
 
 type EditableProfile = Partial<Pick<User, 'name' | 'phone' | 'city' | 'avatar' | 'savedAlerts' | 'accountType' | 'onboardingCompleted'>>
@@ -109,10 +102,19 @@ function saveGoogleError(message: string) {
 const firebaseErrorCode = (e: unknown) =>
   typeof e === 'object' && e !== null && 'code' in e ? String((e as { code?: unknown }).code ?? '') : ''
 
+const safeSignOut = async () => {
+  if (!isFirebaseConfigured()) return
+  try {
+    await signOut(getFirebaseAuth())
+  } catch {
+    /* Firebase session cleanup is best-effort */
+  }
+}
+
 function firebaseErrorText(e: unknown) {
   const code = firebaseErrorCode(e)
   if (code.includes('api-key-not-valid')) {
-    return 'Firebase Authentication is not configured correctly: the web API key is invalid. Check src/lib/firebase.ts or VITE_FIREBASE_API_KEY.'
+    return 'Firebase Authentication is not configured correctly: the web API key is invalid. Check the VITE_FIREBASE_* environment variables.'
   }
   if (code === 'auth/configuration-not-found') {
     return 'Firebase Authentication is not set up for this project. Enable Google and Email/Password providers in Firebase Console.'
@@ -194,7 +196,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setToken(null)
           writeCachedUser(null)
           setUser(null)
-          void signOut(firebaseAuth).catch(() => {})
+          void safeSignOut()
         } else if (!readCachedUser()) {
           // No cached profile to fall back to. Stop the spinner so the user gets a
           // clear error instead of waiting forever when the API is waking up.
@@ -232,8 +234,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Completes the Google redirect flow when popups are blocked and the page reloads.
   useEffect(() => {
+    if (!isFirebaseConfigured()) return
     let cancelled = false
-    getRedirectResult(firebaseAuth)
+    let auth: ReturnType<typeof getFirebaseAuth>
+    try {
+      auth = getFirebaseAuth()
+    } catch (e) {
+      toast(firebaseErrorText(e), 'error')
+      return
+    }
+    getRedirectResult(auth)
       .then(async (result) => {
         if (cancelled || !result?.user) return
         const pending = readGooglePending()
@@ -252,7 +262,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!cancelled) startSession(res)
         } catch (e) {
           if (!cancelled) {
-            await signOut(firebaseAuth).catch(() => {})
+            await safeSignOut()
             const message = errorText(e)
             saveGoogleError(message)
             window.dispatchEvent(new CustomEvent(GOOGLE_AUTH_ERROR_EVENT, { detail: message }))
@@ -270,20 +280,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signup = useCallback(async (input: SignupInput) => {
     const cleanEmail = input.email.trim().toLowerCase()
+    if (!isFirebaseConfigured()) return FIREBASE_CONFIG_ERROR
     let fbUser: FirebaseUser | null = null
     try {
-      const credential = await createUserWithEmailAndPassword(firebaseAuth, cleanEmail, input.password)
+      const credential = await createUserWithEmailAndPassword(getFirebaseAuth(), cleanEmail, input.password)
       fbUser = credential.user
-      await updateFirebaseProfile(fbUser, { displayName: input.name.trim() }).catch(() => {})
+      // Sign-up stays minimal: name, role, phone and city are collected in onboarding.
       const res = await exchangeFirebase(fbUser, {
         password: input.password,
         signUp: true,
-        name: input.name,
-        phone: input.phone,
-        city: input.city,
-        role: input.role,
-        petName: input.petName,
-        petType: input.petType,
       })
       // A brand-new Firebase email/password signup always gets the in-app welcome greeting.
       ensureWelcomeNotification(res.user.id)
@@ -296,7 +301,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
           await deleteFirebaseUser(fbUser).catch(() => {})
         }
-        await signOut(firebaseAuth).catch(() => {})
+        await safeSignOut()
         return e instanceof ApiError ? errorText(e) : firebaseErrorText(e)
       }
       return firebaseErrorText(e)
@@ -307,7 +312,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const cleanEmail = email.trim().toLowerCase()
     try {
       // Firebase Email/Password is the primary login for new accounts.
-      const credential = await signInWithEmailAndPassword(firebaseAuth, cleanEmail, password)
+      const credential = await signInWithEmailAndPassword(getFirebaseAuth(), cleanEmail, password)
       try {
         const res = await exchangeFirebase(credential.user, { password })
         startSession(res)
@@ -315,7 +320,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         // The API rejects a stale Firebase password after an in-app OTP reset, so never
         // fall back using that same rejected password.
-        await signOut(firebaseAuth).catch(() => {})
+        await safeSignOut()
         return errorText(e)
       }
     } catch (e) {
@@ -327,7 +332,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // custom OTP reset flow (which updates the API's bcrypt hash).
       try {
         const res = await api<AuthResponse>('/auth/login', 'POST', { email: cleanEmail, password })
-        await signOut(firebaseAuth).catch(() => {})
+        await safeSignOut()
         startSession(res)
         return null
       } catch (apiErr) {
@@ -349,22 +354,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       startSession(res)
       return null
     } catch (e) {
-      await signOut(firebaseAuth).catch(() => {})
+      await safeSignOut()
       return errorText(e)
     }
   }, [exchangeFirebase, startSession])
 
   const loginWithGoogle = useCallback(async (hint?: GoogleProfileHint, options?: { signUp?: boolean }) => {
     const signUp = options?.signUp === true
+    if (!isFirebaseConfigured()) return FIREBASE_CONFIG_ERROR
     try {
-      const credential = await signInWithPopup(firebaseAuth, googleProvider)
+      const credential = await signInWithPopup(getFirebaseAuth(), googleProvider)
       return finishGoogleSignIn(credential.user, hint, signUp)
     } catch (e) {
       const code = firebaseErrorCode(e)
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
         try {
           saveGooglePending({ signUp, hint })
-          await signInWithRedirect(firebaseAuth, googleProvider)
+          await signInWithRedirect(getFirebaseAuth(), googleProvider)
           return null
         } catch (redirectErr) {
           clearGooglePending()
@@ -400,7 +406,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const res = await api<AuthResponse>('/auth/reset-password', 'POST', { email, otp, password })
       // The custom OTP reset changes the API password; sign out any stale Firebase session.
-      await signOut(firebaseAuth).catch(() => {})
+      await safeSignOut()
       startSession(res)
       return null
     } catch (e) {
@@ -471,12 +477,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Best-effort sync with Firebase Email/Password. If Firebase is out of sync (for
       // example after an OTP reset), the API bcrypt hash remains authoritative and
       // /api/auth/firebase rejects stale Firebase passwords on the next login.
-      const fbUser = firebaseAuth.currentUser
-      const fbEmail = fbUser?.email ?? user?.email
-      if (fbUser && fbEmail) {
+      if (isFirebaseConfigured()) {
         try {
-          await reauthenticateWithCredential(fbUser, EmailAuthProvider.credential(fbEmail, current))
-          await updatePassword(fbUser, next)
+          const fbUser = getFirebaseAuth().currentUser
+          const fbEmail = fbUser?.email ?? user?.email
+          if (fbUser && fbEmail) {
+            await reauthenticateWithCredential(fbUser, EmailAuthProvider.credential(fbEmail, current))
+            await updatePassword(fbUser, next)
+          }
         } catch {
           /* keep the successful API password change */
         }
@@ -488,7 +496,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user])
 
   const logout = useCallback(() => {
-    void signOut(firebaseAuth).catch(() => {})
+    void safeSignOut()
     setToken(null)
     resetSessionSync()
     writeCachedUser(null)
@@ -502,11 +510,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user) return
     api('/auth/account', 'DELETE')
       .then(() => {
-        const fbUser = firebaseAuth.currentUser
-        if (fbUser) {
-          void deleteFirebaseUser(fbUser)
-            .catch(() => {})
-            .finally(() => { void signOut(firebaseAuth).catch(() => {}) })
+        if (isFirebaseConfigured()) {
+          try {
+            const fbUser = getFirebaseAuth().currentUser
+            if (fbUser) {
+              void deleteFirebaseUser(fbUser)
+                .catch(() => {})
+                .finally(() => { void safeSignOut() })
+            }
+          } catch {
+            /* account deletion on the API succeeded */
+          }
         }
         try { localStorage.removeItem(`vetzora:cart:${user.id}`) } catch { /* ignore */ }
         clearFarmActivityStorage(user.id)

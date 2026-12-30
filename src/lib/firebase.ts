@@ -1,20 +1,42 @@
-import { getApp, getApps, initializeApp } from 'firebase/app'
-import { GoogleAuthProvider, getAuth } from 'firebase/auth'
+import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app'
+import { GoogleAuthProvider, getAuth, type Auth } from 'firebase/auth'
 
-// Firebase web config is browser-safe (it is not a server secret). Values can be
-// overridden per deployment with VITE_FIREBASE_* variables in the root .env.
+const envValue = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
+
+// Firebase web config is browser-safe, but it is deployment-specific. Read every
+// value from VITE_FIREBASE_* env vars so no stale project keys live in source.
 export const firebaseConfig = {
-  apiKey: (import.meta.env.VITE_FIREBASE_API_KEY as string | undefined)?.trim() || 'AIzaSyARl3wvs3ztJPcFi5F_HRMdlsf7KdRhv3s',
-  authDomain: (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined)?.trim() || 'petnexa-s.firebaseapp.com',
-  projectId: (import.meta.env.VITE_FIREBASE_PROJECT_ID as string | undefined)?.trim() || 'petnexa-s',
-  storageBucket: (import.meta.env.VITE_FIREBASE_STORAGE_BUCKET as string | undefined)?.trim() || 'petnexa-s.firebasestorage.app',
-  messagingSenderId: (import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined)?.trim() || '982976981731',
-  appId: (import.meta.env.VITE_FIREBASE_APP_ID as string | undefined)?.trim() || '1:982976981731:web:9ac2b0a25949796046b3d6',
-  measurementId: (import.meta.env.VITE_FIREBASE_MEASUREMENT_ID as string | undefined)?.trim() || 'G-5B0DMH90BK',
+  apiKey: envValue(import.meta.env.VITE_FIREBASE_API_KEY),
+  authDomain: envValue(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN),
+  projectId: envValue(import.meta.env.VITE_FIREBASE_PROJECT_ID),
+  storageBucket: envValue(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET),
+  messagingSenderId: envValue(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID),
+  appId: envValue(import.meta.env.VITE_FIREBASE_APP_ID),
+  measurementId: envValue(import.meta.env.VITE_FIREBASE_MEASUREMENT_ID),
 }
 
-export const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig)
-export const firebaseAuth = getAuth(firebaseApp)
+const REQUIRED_KEYS = ['apiKey', 'authDomain', 'projectId', 'appId'] as const
+
+export const FIREBASE_CONFIG_ERROR =
+  'Firebase Authentication is not configured. Add the VITE_FIREBASE_* values to your .env or hosting environment.'
+
+export const isFirebaseConfigured = () => REQUIRED_KEYS.every((key) => Boolean(firebaseConfig[key]))
+
+let firebaseApp: FirebaseApp | null = null
+let firebaseAuth: Auth | null = null
+
+export function getFirebaseApp(): FirebaseApp {
+  if (!isFirebaseConfigured()) throw new Error(FIREBASE_CONFIG_ERROR)
+  if (!firebaseApp) {
+    firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig)
+  }
+  return firebaseApp
+}
+
+export function getFirebaseAuth(): Auth {
+  if (!firebaseAuth) firebaseAuth = getAuth(getFirebaseApp())
+  return firebaseAuth
+}
 
 // Always show the account chooser instead of silently reusing the last Google account.
 export const googleProvider = new GoogleAuthProvider()
