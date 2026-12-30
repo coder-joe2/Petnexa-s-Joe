@@ -55,6 +55,8 @@ export interface User {
   role?: UserRole
   /** Active workspace chosen at signup or in Profile > Account. */
   accountType?: SignupRole
+  /** False only for brand-new accounts that still need the onboarding flow. */
+  onboardingCompleted?: boolean
   mustChangePassword?: boolean
   createdAt: string
 }

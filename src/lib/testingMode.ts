@@ -60,6 +60,7 @@ function createSeedStore(): TestingStore {
       savedAlerts: [],
       role: 'pet_owner',
       accountType: 'pet_owner',
+      onboardingCompleted: true,
       createdAt: now,
     },
     pets: [
@@ -174,6 +175,9 @@ export function localApiRequest<T>(path: string, method = 'GET', body?: unknown)
       const user = store.user as unknown as Record<string, unknown>
       for (const key of ['name', 'phone', 'city', 'avatar', 'savedAlerts'] as const) {
         if (payload[key] !== undefined) user[key] = clone(payload[key])
+      }
+      if (typeof payload.onboardingCompleted === 'boolean') {
+        store.user.onboardingCompleted = payload.onboardingCompleted
       }
       const rawMode = payload.accountType ?? payload.role
       if (rawMode !== undefined) {

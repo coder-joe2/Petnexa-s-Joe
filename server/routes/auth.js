@@ -121,8 +121,8 @@ r.post('/signup', async (req, res) => {
   }
   const passwordIssue = validatePassword(password)
   if (passwordIssue) return res.status(400).json({ error: passwordIssue })
-  const chosenRole = signupRole(role)
-  if (!chosenRole) return res.status(400).json({ error: 'Choose Pet Owner or Farmer to continue.' })
+  // Sign-up is minimal; the role is collected and saved during onboarding.
+  const chosenRole = signupRole(role) ?? 'pet_owner'
   const mail = email.trim().toLowerCase()
   if (await User.exists({ email: mail })) {
     return res.status(409).json({ error: 'An account with this email already exists. Log in instead.' })
@@ -132,6 +132,7 @@ r.post('/signup', async (req, res) => {
     passwordHash: await bcrypt.hash(password, 10),
     role: chosenRole,
     accountType: chosenRole,
+    onboardingCompleted: false,
   })
   if (petName?.trim()) {
     await Pet.create({ ownerId: user.id, name: petName.trim(), type: petType || 'Dog', breed: '', gender: 'Male', birthDate: '' })
@@ -152,9 +153,6 @@ r.post('/firebase', async (req, res) => {
     return res.status(400).json({ error: 'Missing Firebase sign-in token.' })
   }
   const chosenRole = signupRole(role)
-  if (signUp === true && !chosenRole) {
-    return res.status(400).json({ error: 'Choose Pet Owner or Farmer to continue.' })
-  }
 
   let decoded
   try {
@@ -230,6 +228,11 @@ r.post('/firebase', async (req, res) => {
       }
       if (changed) await user.save()
     } else {
+      // Google login must only grant access to an existing account. Signing up with
+      // Google (signUp: true) is the only Google path allowed to create a new user.
+      if (provider === 'google.com' && signUp !== true) {
+        return res.status(404).json({ error: 'User not found or create a account' })
+      }
       if (isPasswordSignIn) {
         const passwordIssue = validatePassword(password)
         if (passwordIssue) return res.status(400).json({ error: passwordIssue })
@@ -245,6 +248,7 @@ r.post('/firebase', async (req, res) => {
         passwordHash: isPasswordSignIn ? await bcrypt.hash(password, 10) : undefined,
         role: chosenRole ?? 'pet_owner',
         accountType: chosenRole ?? 'pet_owner',
+        onboardingCompleted: false,
       })
       created = true
       const safePetName = cleanText(petName, 80)
@@ -277,7 +281,7 @@ r.post('/login', async (req, res) => {
   // Lean lookup keeps the login response light; passwordHash is used for the
   // bcrypt comparison and removed by toClient before sending the user back.
   const user = await User.findOne({ email: (email ?? '').trim().toLowerCase() })
-    .select('name email phone city avatar savedAlerts createdAt updatedAt passwordHash tokenVersion role accountType blocked mustChangePassword')
+    .select('name email phone city avatar savedAlerts createdAt updatedAt passwordHash tokenVersion role accountType blocked mustChangePassword onboardingCompleted')
     .lean()
   if (!user) return res.status(404).json({ error: 'No account found with this email. Create one to get started.' })
   if (!user.passwordHash) {
@@ -426,6 +430,9 @@ r.patch('/profile', requireAuth, async (req, res) => {
   if (!user) return res.status(401).json({ error: 'Please log in again.' })
   for (const k of ['name', 'phone', 'city', 'avatar', 'savedAlerts']) {
     if (req.body?.[k] !== undefined) user[k] = req.body[k]
+  }
+  if (typeof req.body?.onboardingCompleted === 'boolean') {
+    user.onboardingCompleted = req.body.onboardingCompleted
   }
   if (workspace) {
     user.accountType = workspace

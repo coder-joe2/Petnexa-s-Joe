@@ -1,20 +1,23 @@
-import { useState, type FormEvent } from 'react'
-import { Eye, EyeOff, Lock, Mail, MapPin, PawPrint, Phone, ShieldCheck, Syringe, User, Cloud } from 'lucide-react'
-import AccountTypeSelector from '../components/AccountTypeSelector'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Eye, EyeOff, Lock, Mail, PawPrint, ShieldCheck, Syringe, User, Cloud } from 'lucide-react'
 import CollarTag from '../components/CollarTag'
 import Field from '../components/Field'
 import ForgotPasswordFlow from '../components/ForgotPasswordFlow'
 import Logo from '../components/Logo'
 import PasswordChecklist from '../components/PasswordChecklist'
-import { useAuth } from '../context/AuthContext'
+import {
+  GOOGLE_AUTH_ERROR_EVENT,
+  GOOGLE_NOT_FOUND_MESSAGE,
+  takeStoredGoogleError,
+  useAuth,
+} from '../context/AuthContext'
 import { PRIVACY_POLICY_HREF } from '../lib/legal'
 import { isStrongPassword, PASSWORD_RULES_ERROR } from '../lib/password'
-import type { SignupRole } from '../types'
 
 type Mode = 'login' | 'signup'
 type Errors = Record<string, string>
 
-const empty = { name: '', email: '', phone: '', city: '', password: '', confirm: '', role: '' as SignupRole | '' }
+const empty = { name: '', email: '', password: '', confirm: '' }
 
 export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) {
   const { login, signup, loginWithGoogle } = useAuth()
@@ -22,22 +25,37 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
   const [form, setForm] = useState(empty)
   const [errors, setErrors] = useState<Errors>({})
   const [formError, setFormError] = useState('')
+  const [googleNotFound, setGoogleNotFound] = useState(false)
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
   const [googleBusy, setGoogleBusy] = useState(false)
   const [forgotOpen, setForgotOpen] = useState(false)
   const [accepted, setAccepted] = useState(false)
 
+  // A Google redirect can return to the page after the component mounts; show its error.
+  useEffect(() => {
+    const showError = (message: string) => {
+      if (!message) return
+      setMode('login')
+      setFormError(message)
+      setGoogleNotFound(message === GOOGLE_NOT_FOUND_MESSAGE)
+    }
+    const stored = takeStoredGoogleError()
+    if (stored) showError(stored)
+    const onGoogleError = (event: Event) => {
+      const message = (event as CustomEvent<string>).detail ?? ''
+      takeStoredGoogleError()
+      showError(message)
+    }
+    window.addEventListener(GOOGLE_AUTH_ERROR_EVENT, onGoogleError)
+    return () => window.removeEventListener(GOOGLE_AUTH_ERROR_EVENT, onGoogleError)
+  }, [])
+
   const set = (key: keyof typeof empty, value: string) => {
     setForm((f) => ({ ...f, [key]: value }))
     setErrors((e) => ({ ...e, [key]: '' }))
     setFormError('')
-  }
-
-  const setRole = (role: SignupRole) => {
-    setForm((f) => ({ ...f, role }))
-    setErrors((e) => ({ ...e, role: '' }))
-    setFormError('')
+    setGoogleNotFound(false)
   }
 
   const switchMode = (m: Mode) => {
@@ -45,6 +63,7 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
     if (m !== 'signup') setAccepted(false)
     setErrors({})
     setFormError('')
+    setGoogleNotFound(false)
   }
 
   const validate = (): Errors => {
@@ -53,10 +72,7 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) e.email = 'Enter a valid email address.'
     if (!form.password) e.password = 'Enter your password.'
     if (mode === 'signup') {
-      if (!form.role) e.role = 'Choose Pet Owner or Farmer to continue.'
       if (form.name.trim().length < 2) e.name = 'Enter your full name.'
-      if (form.phone.replace(/\D/g, '').length < 10) e.phone = 'Enter a 10-digit phone number.'
-      if (!form.city.trim()) e.city = 'Enter your city.'
       if (!isStrongPassword(form.password)) e.password = PASSWORD_RULES_ERROR
       if (form.confirm !== form.password) e.confirm = 'Passwords do not match.'
     }
@@ -69,10 +85,11 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
     setErrors(e)
     if (Object.keys(e).length) return
     setBusy(true)
+    setGoogleNotFound(false)
     const err =
       mode === 'login'
         ? await login(form.email, form.password)
-        : await signup({ name: form.name, email: form.email, phone: form.phone, city: form.city, password: form.password, role: form.role as SignupRole })
+        : await signup({ name: form.name, email: form.email, password: form.password })
     setBusy(false)
     if (err) setFormError(err)
   }
@@ -82,24 +99,27 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
     if (mode === 'signup') {
       const e: Errors = {}
       if (!accepted) e.terms = 'Please agree to the Terms and Conditions and Privacy Policy.'
-      if (!form.role) e.role = 'Choose Pet Owner or Farmer to continue.'
       if (Object.keys(e).length) {
         setFormError('')
+        setGoogleNotFound(false)
         setErrors((prev) => ({ ...prev, ...e }))
         return
       }
     }
     setFormError('')
+    setGoogleNotFound(false)
     setGoogleBusy(true)
-    // On the sign-up tab, pass the optional profile fields so a brand-new Google
-    // account gets them straight away; existing accounts keep their saved profile.
+    // Login only accepts an existing account; the sign-up tab allows creating one.
+    // Role, phone and city are collected later in onboarding.
     const err = await loginWithGoogle(
-      mode === 'signup'
-        ? { name: form.name, phone: form.phone, city: form.city, role: form.role as SignupRole }
-        : undefined,
+      mode === 'signup' && form.name.trim() ? { name: form.name } : undefined,
+      { signUp: mode === 'signup' },
     )
     setGoogleBusy(false)
-    if (err) setFormError(err)
+    if (err) {
+      setGoogleNotFound(err === GOOGLE_NOT_FOUND_MESSAGE)
+      setFormError(err)
+    }
   }
 
   const eye = (
@@ -124,8 +144,8 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
                   [Cloud, 'Pick up on any device with the same account'],
                 ]
               : [
-                  [User, 'Create your account with your name, phone and city'],
-                  [PawPrint, 'Add your pets or farm animals'],
+                  [User, 'Create your account with your name and email'],
+                  [PawPrint, 'Tell us your role and add your first animal'],
                   [ShieldCheck, 'Track care dates and daily farm activity'],
                 ]
             ).map(([Icon, text], i) => {
@@ -144,12 +164,12 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
         </div>
         {mode === 'signup' && (
           <div className="relative mx-auto mt-10 max-w-md rounded-2xl border border-white/15 p-6">
-            <h3 className="text-lg font-bold">Keep these handy</h3>
+            <h3 className="text-lg font-bold">What happens next</h3>
             <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-ink-300">
-              <li>A phone number someone can reach you on</li>
-              <li>Whether you are a Pet Owner or a Farmer</li>
-              <li>Your pet or farm animal names and types</li>
-              <li>Past vaccine or care dates, if you have them</li>
+              <li>A quick welcome and profile setup</li>
+              <li>Choose whether you are a Pet Owner or a Farmer</li>
+              <li>Optionally add your first pet or farm animal</li>
+              <li>A short tour of your new workspace</li>
             </ul>
           </div>
         )}
@@ -164,7 +184,7 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
             <>
           <h1 className="text-3xl font-extrabold">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
           <p className="mt-1.5 text-ink-500">
-            {mode === 'login' ? 'Log in to manage your pets and their health.' : 'Choose your role and tell us a little about you to get started.'}
+            {mode === 'login' ? 'Log in to manage your pets and their health.' : 'Create your account in a few seconds. We will set up your profile next.'}
           </p>
 
           <div className="mt-6 grid grid-cols-2 rounded-xl bg-ink-100 p-1" role="tablist">
@@ -183,23 +203,12 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
 
           <form onSubmit={submit} className="mt-6 grid gap-4" noValidate>
             {mode === 'signup' && (
-              <div className="grid animate-fade-up gap-4">
+              <div className="animate-fade-up">
                 <Field label="Full name" error={errors.name}>
                   <div className="relative"><User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-300" />
                     <input className="input pl-10" value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Priya Raman" autoComplete="name" />
                   </div>
                 </Field>
-
-                <AccountTypeSelector
-                  value={form.role}
-                  onChange={setRole}
-                  label="I am signing up as"
-                  labelId="signup-role-label"
-                  error={errors.role}
-                  errorId="signup-role-error"
-                  required
-                  disabled={busy || googleBusy}
-                />
               </div>
             )}
 
@@ -208,21 +217,6 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
                 <input type="email" className="input pl-10" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="you@example.com" autoComplete="email" />
               </div>
             </Field>
-
-            {mode === 'signup' && (
-              <div className="grid animate-fade-up gap-4 sm:grid-cols-2">
-                <Field label="Phone" error={errors.phone}>
-                  <div className="relative"><Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-300" />
-                    <input type="tel" className="input pl-10" value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="98765 43210" autoComplete="tel" />
-                  </div>
-                </Field>
-                <Field label="City" error={errors.city}>
-                  <div className="relative"><MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-300" />
-                    <input className="input pl-10" value={form.city} onChange={(e) => set('city', e.target.value)} placeholder="Salem" autoComplete="address-level2" />
-                  </div>
-                </Field>
-              </div>
-            )}
 
             <Field label="Password" error={errors.password}>
               <div className="relative"><Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-300" />
@@ -241,7 +235,20 @@ export default function Auth({ initialMode = 'login' }: { initialMode?: Mode }) 
               </div>
             )}
 
-            {formError && <p className="animate-fade-in rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700" role="alert">{formError}</p>}
+            {formError && (
+              <div className="animate-fade-in rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700" role="alert">
+                <p>{formError}</p>
+                {googleNotFound && (
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signup')}
+                    className="mt-2 inline-flex items-center rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-red-700"
+                  >
+                    Go to Sign up
+                  </button>
+                )}
+              </div>
+            )}
 
             {mode === 'signup' && (
               <div className="grid gap-1.5">

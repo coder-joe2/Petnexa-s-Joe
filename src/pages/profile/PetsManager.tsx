@@ -74,7 +74,7 @@ export default function PetsManager({ variant = 'pet' }: { variant?: 'pet' | 'fa
 
   return (
     <div className="grid gap-4">
-      <div className="flex items-center justify-between gap-3">
+      <div data-tour="tour-main" className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold">{farm ? 'My farm animals' : 'My pets'}</h2>
         <button className="btn-primary" onClick={() => setEditing('new')}><Plus className="h-4 w-4" /> {farm ? 'Add farm animal' : 'Add pet'}</button>
       </div>

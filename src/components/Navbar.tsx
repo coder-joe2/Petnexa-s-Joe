@@ -173,6 +173,7 @@ function AuthedNavbar({ route, onNavigate }: Props) {
             return (
               <button
                 key={r}
+                data-tour={`tour-${r}`}
                 onClick={() => onNavigate(r)}
                 aria-current={active ? 'page' : undefined}
                 className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
@@ -213,6 +214,7 @@ function AuthedNavbar({ route, onNavigate }: Props) {
 
           <div ref={dropRef} className="relative hidden lg:block">
             <button
+              data-tour="tour-profile"
               onClick={() => { setDrop((d) => !d); setNotif(false) }}
               className={`flex items-center rounded-full ring-2 transition ${
                 route === 'profile' ? 'ring-brand-500' : 'ring-transparent hover:ring-brand-500/40'

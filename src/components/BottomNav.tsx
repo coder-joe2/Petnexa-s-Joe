@@ -58,6 +58,7 @@ export default function BottomNav({ route, onNavigate }: Props) {
             <button
               key={key}
               type="button"
+              data-tour={`tour-${key}`}
               onClick={onClick}
               aria-label={label}
               title={label}

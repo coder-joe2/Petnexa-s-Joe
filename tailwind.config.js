@@ -38,6 +38,11 @@ export default {
       keyframes: {
         'fade-up': { '0%': { opacity: '0', transform: 'translateY(18px)' }, '100%': { opacity: '1', transform: 'none' } },
         'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
+        'welcome-in': {
+          '0%': { opacity: '0', transform: 'translateY(22px) scale(.97)' },
+          '60%': { opacity: '1', transform: 'translateY(0) scale(1.015)' },
+          '100%': { opacity: '1', transform: 'none' },
+        },
         sheet: { '0%': { opacity: '0', transform: 'translateY(24px) scale(.98)' }, '100%': { opacity: '1', transform: 'none' } },
         float: { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-10px)' } },
         sway: { '0%,100%': { transform: 'rotate(-3deg)' }, '50%': { transform: 'rotate(3deg)' } },
@@ -50,6 +55,7 @@ export default {
       animation: {
         'fade-up': 'fade-up .7s cubic-bezier(.2,.7,.2,1) both',
         'fade-in': 'fade-in .3s ease-out both',
+        'welcome-in': 'welcome-in .8s cubic-bezier(.2,.7,.2,1) both',
         sheet: 'sheet .35s cubic-bezier(.2,.7,.2,1) both',
         float: 'float 6s ease-in-out infinite',
         sway: 'sway 5s ease-in-out infinite',

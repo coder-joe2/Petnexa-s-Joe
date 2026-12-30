@@ -1,17 +1,19 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import BottomNav from './components/BottomNav'
 import CartDrawer from './components/CartDrawer'
 import ChatWidget from './components/ChatWidget'
+import FeatureTour from './components/FeatureTour'
 import { useAuth } from './context/AuthContext'
 import { PetProvider } from './context/PetContext'
 import { NotificationProvider } from './context/NotificationContext'
 import { CartProvider } from './context/CartContext'
-import { useRoute, type Route } from './hooks/useRoute'
+import { replaceRouteUrl, useRoute, type Route } from './hooks/useRoute'
 import { useSwipeNavigation } from './hooks/useSwipeNavigation'
 import { canAccessRoute, homeRouteFor, isFarmer } from './lib/roles'
 import Auth from './pages/Auth'
+import Onboarding from './pages/Onboarding'
 import Home from './pages/Home'
 import Features from './pages/Features'
 import About from './pages/About'
@@ -33,9 +35,9 @@ import ActivityTracker from './pages/farmer/ActivityTracker'
 const PET_OWNER_TABS: Route[] = ['addpet', 'vaccination', 'community', 'emergency', 'profile']
 const FARMER_TABS: Route[] = ['farm-addpet', 'calendar', 'community', 'activity', 'profile']
 
-function Shell() {
+function Shell({ tourActive, onTourFinished }: { tourActive: boolean; onTourFinished: () => void }) {
   const { route, go, replace } = useRoute()
-  const { user } = useAuth()
+  const { user, updateProfile } = useAuth()
   const homeRoute = homeRouteFor(user)
   const farmer = isFarmer(user)
   const isEntryRoute = route === 'home' || route === 'login' || route === 'register'
@@ -89,6 +91,16 @@ function Shell() {
     )
   }, [shellRoute, tabs])
 
+  const finishTour = async () => {
+    if (!user) return false
+    const saved = await updateProfile({ onboardingCompleted: true })
+    if (!saved) return false
+    const nextHome = homeRouteFor(user)
+    if (shellRoute !== nextHome) replace(nextHome)
+    onTourFinished()
+    return true
+  }
+
   const pages: Record<Route, JSX.Element> = {
     home: homeRoute === 'farm-addpet' ? <AddFarmPet /> : <AddPet onNavigate={go} />,
     features: <Features onNavigate={go} />,
@@ -119,6 +131,12 @@ function Shell() {
       <BottomNav route={shellRoute} onNavigate={go} />
       <CartDrawer />
       <ChatWidget />
+      {tourActive && (
+        <FeatureTour
+          role={farmer ? 'farmer' : 'pet_owner'}
+          onComplete={finishTour}
+        />
+      )}
     </div>
   )
 }
@@ -162,17 +180,34 @@ function PublicShell() {
 
 export default function App() {
   const { user, loading } = useAuth()
+  const [tourUserId, setTourUserId] = useState<string | null>(null)
+  // Clear tour state when the account logs out so the next login starts fresh.
+  useEffect(() => {
+    if (!user) setTourUserId(null)
+  }, [user])
   const scanned = window.location.hash.match(/^#\/pet\/([a-f0-9]+)/)
   if (scanned) return <PublicPet id={scanned[1]} />
   if (loading) return <p className="grid min-h-screen place-items-center font-semibold text-ink-500">Loading...</p>
   if (!user) return <PublicShell />
   if (user.mustChangePassword) return <TempPassword />
 
+  const tourActive = tourUserId === user.id
+  if (user.onboardingCompleted === false && !tourActive) {
+    return (
+      <Onboarding
+        onStartTour={(role) => {
+          replaceRouteUrl(role === 'farmer' ? 'farm-addpet' : 'addpet')
+          setTourUserId(user.id)
+        }}
+      />
+    )
+  }
+
   return (
     <PetProvider key={user.id} userId={user.id}>
       <NotificationProvider userId={user.id}>
         <CartProvider userId={user.id}>
-          <Shell />
+          <Shell tourActive={tourActive} onTourFinished={() => setTourUserId(null)} />
         </CartProvider>
       </NotificationProvider>
     </PetProvider>

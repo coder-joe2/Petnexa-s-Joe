@@ -39,6 +39,8 @@ const userSchema = new Schema({
   accountType: { type: String, enum: ['pet_owner', 'farmer'] },
   blocked: { type: Boolean, default: false },
   mustChangePassword: { type: Boolean, default: false },
+  // New accounts start onboarding until the welcome/profile/animal/tour flow is finished.
+  onboardingCompleted: { type: Boolean, default: true },
 }, opts)
 
 export const User = model('User', userSchema)

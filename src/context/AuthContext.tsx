@@ -28,15 +28,15 @@ import { useToast } from './ToastContext'
 export interface SignupInput {
   name: string
   email: string
-  phone: string
-  city: string
   password: string
-  role: SignupRole
+  phone?: string
+  city?: string
+  role?: SignupRole
   petName?: string
   petType?: PetType
 }
 
-type EditableProfile = Partial<Pick<User, 'name' | 'phone' | 'city' | 'avatar' | 'savedAlerts' | 'accountType'>>
+type EditableProfile = Partial<Pick<User, 'name' | 'phone' | 'city' | 'avatar' | 'savedAlerts' | 'accountType' | 'onboardingCompleted'>>
 
 export interface GoogleProfileHint {
   name?: string
@@ -54,8 +54,8 @@ interface AuthContextValue {
   /** Each of these returns an error message, or null when it worked. */
   signup: (input: SignupInput) => Promise<string | null>
   login: (email: string, password: string) => Promise<string | null>
-  /** Opens Google sign-in via Firebase Authentication. */
-  loginWithGoogle: (profile?: GoogleProfileHint) => Promise<string | null>
+  /** Opens Google sign-in via Firebase Authentication. Login mode only accepts existing accounts. */
+  loginWithGoogle: (profile?: GoogleProfileHint, options?: { signUp?: boolean }) => Promise<string | null>
   /** Sends a 6-digit password reset OTP to an existing account. */
   requestPasswordReset: (email: string) => Promise<string | null>
   /** Checks the OTP with the server before showing the change-password step. */
@@ -66,6 +66,44 @@ interface AuthContextValue {
   updateProfile: (patch: EditableProfile) => Promise<boolean>
   logout: () => void
   deleteAccount: () => void
+}
+
+export const GOOGLE_NOT_FOUND_MESSAGE = 'User not found or create a account'
+const GOOGLE_PENDING_KEY = 'vetzora:google-signin-pending'
+const GOOGLE_ERROR_KEY = 'vetzora:google-signin-error'
+export const GOOGLE_AUTH_ERROR_EVENT = 'vetzora:google-auth-error'
+
+export function takeStoredGoogleError(): string {
+  try {
+    const message = sessionStorage.getItem(GOOGLE_ERROR_KEY) ?? ''
+    sessionStorage.removeItem(GOOGLE_ERROR_KEY)
+    return message
+  } catch {
+    return ''
+  }
+}
+
+function saveGooglePending(pending: { signUp: boolean; hint?: GoogleProfileHint }) {
+  try { sessionStorage.setItem(GOOGLE_PENDING_KEY, JSON.stringify(pending)) } catch { /* redirect still works */ }
+}
+
+function readGooglePending(): { signUp: boolean; hint?: GoogleProfileHint } | null {
+  try {
+    const raw = sessionStorage.getItem(GOOGLE_PENDING_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { signUp?: unknown; hint?: GoogleProfileHint }
+    return { signUp: parsed.signUp === true, hint: parsed.hint }
+  } catch {
+    return null
+  }
+}
+
+function clearGooglePending() {
+  try { sessionStorage.removeItem(GOOGLE_PENDING_KEY) } catch { /* ignore */ }
+}
+
+function saveGoogleError(message: string) {
+  try { sessionStorage.setItem(GOOGLE_ERROR_KEY, message) } catch { /* ignore */ }
 }
 
 const firebaseErrorCode = (e: unknown) =>
@@ -198,14 +236,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     getRedirectResult(firebaseAuth)
       .then(async (result) => {
         if (cancelled || !result?.user) return
+        const pending = readGooglePending()
+        clearGooglePending()
         setLoading(true)
         try {
-          const res = await exchangeFirebase(result.user)
+          const extra: Record<string, unknown> = { signUp: pending?.signUp === true }
+          const hint = pending?.hint
+          if (hint?.name?.trim()) extra.name = hint.name.trim()
+          if (hint?.phone?.trim()) extra.phone = hint.phone.trim()
+          if (hint?.city?.trim()) extra.city = hint.city.trim()
+          if (hint?.petName?.trim()) extra.petName = hint.petName.trim()
+          if (hint?.petType) extra.petType = hint.petType
+          if (hint?.role) extra.role = hint.role
+          const res = await exchangeFirebase(result.user, extra)
           if (!cancelled) startSession(res)
         } catch (e) {
           if (!cancelled) {
             await signOut(firebaseAuth).catch(() => {})
-            toast(errorText(e), 'error')
+            const message = errorText(e)
+            saveGoogleError(message)
+            window.dispatchEvent(new CustomEvent(GOOGLE_AUTH_ERROR_EVENT, { detail: message }))
+            toast(message, 'error')
           }
         } finally {
           if (!cancelled) setLoading(false)
@@ -285,9 +336,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [exchangeFirebase, startSession])
 
-  const finishGoogleSignIn = useCallback(async (fbUser: FirebaseUser, hint?: GoogleProfileHint) => {
+  const finishGoogleSignIn = useCallback(async (fbUser: FirebaseUser, hint: GoogleProfileHint | undefined, signUp: boolean) => {
     try {
-      const extra: Record<string, unknown> = {}
+      const extra: Record<string, unknown> = { signUp }
       if (hint?.name?.trim()) extra.name = hint.name.trim()
       if (hint?.phone?.trim()) extra.phone = hint.phone.trim()
       if (hint?.city?.trim()) extra.city = hint.city.trim()
@@ -303,17 +354,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [exchangeFirebase, startSession])
 
-  const loginWithGoogle = useCallback(async (hint?: GoogleProfileHint) => {
+  const loginWithGoogle = useCallback(async (hint?: GoogleProfileHint, options?: { signUp?: boolean }) => {
+    const signUp = options?.signUp === true
     try {
       const credential = await signInWithPopup(firebaseAuth, googleProvider)
-      return finishGoogleSignIn(credential.user, hint)
+      return finishGoogleSignIn(credential.user, hint, signUp)
     } catch (e) {
       const code = firebaseErrorCode(e)
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
         try {
+          saveGooglePending({ signUp, hint })
           await signInWithRedirect(firebaseAuth, googleProvider)
           return null
         } catch (redirectErr) {
+          clearGooglePending()
           return firebaseErrorText(redirectErr)
         }
       }
@@ -372,10 +426,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       writeCachedUser(optimistic)
       try {
         const saved = await api<User>('/auth/profile', 'PATCH', body)
-        // Keep the requested workspace if an older server omits accountType.
-        const normalized: User = nextAccountType && !saved.accountType
-          ? { ...saved, accountType: nextAccountType, role: isAdminRole(saved) ? saved.role : nextAccountType }
-          : saved
+        // Keep requested values if an older server omits the newly added fields.
+        const normalized: User = {
+          ...saved,
+          ...(nextAccountType && !saved.accountType
+            ? { accountType: nextAccountType, role: isAdminRole(saved) ? saved.role : nextAccountType }
+            : {}),
+          ...(typeof patch.onboardingCompleted === 'boolean' && typeof saved.onboardingCompleted !== 'boolean'
+            ? { onboardingCompleted: patch.onboardingCompleted }
+            : {}),
+        }
         setUser(normalized)
         writeCachedUser(normalized)
         if (workspaceFor(previous) !== workspaceFor(normalized)) {

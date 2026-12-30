@@ -14,7 +14,13 @@ export function roleOf(user) {
   return accountTypeOf(user)
 }
 
-export const withRole = (user) => ({ ...user, role: roleOf(user), accountType: accountTypeOf(user) })
+export const withRole = (user) => ({
+  ...user,
+  role: roleOf(user),
+  accountType: accountTypeOf(user),
+  // Older accounts predate onboarding and should not be forced through it again.
+  onboardingCompleted: user?.onboardingCompleted !== false,
+})
 
 /** Only lets signup choose one of the two public workspaces. */
 export function signupRole(value) {
