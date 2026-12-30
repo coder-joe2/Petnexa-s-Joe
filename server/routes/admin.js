@@ -31,12 +31,16 @@ r.get('/users', async (_req, res) => {
   res.json(users.map((u) => ({ ...toClient(u), role: roleOf(u), accountType: accountTypeOf(u) })))
 })
 
-r.post('/users', requireOwner, async (req, res) => {
+r.post('/users', async (req, res) => {
   const name = text(req.body?.name, 80)
   const email = text(req.body?.email, 200).toLowerCase()
   const { password, role } = req.body ?? {}
   if (!name || !EMAIL_RE.test(email)) return res.status(400).json({ error: 'Enter a name and a valid email.' })
   if (validatePassword(password)) return res.status(400).json({ error: validatePassword(password) })
+  // Admins create normal accounts only; only the owner can make an admin.
+  if (req.role !== 'owner' && (role === 'admin' || roleOf({ email }) === 'owner')) {
+    return res.status(403).json({ error: 'Only the owner can do this.' })
+  }
   if (await User.exists({ email })) {
     return res.status(409).json({ error: 'This email already has an account. Change its role in the list.' })
   }
@@ -76,10 +80,11 @@ r.patch('/users/:id', async (req, res) => {
   res.json({ ok: true })
 })
 
-r.delete('/users/:id', requireOwner, async (req, res) => {
+r.delete('/users/:id', async (req, res) => {
   const user = await User.findById(req.params.id)
   if (!user) return res.status(404).json({ error: 'User not found.' })
   if (roleOf(user) === 'owner') return res.status(403).json({ error: 'The owner account cannot be deleted here.' })
+  if (req.role !== 'owner' && roleOf(user) === 'admin') return res.status(403).json({ error: 'Only the owner can delete an admin.' })
   await Promise.all([
     Pet.deleteMany({ ownerId: user._id }),
     Vaccine.deleteMany({ ownerId: user._id }),

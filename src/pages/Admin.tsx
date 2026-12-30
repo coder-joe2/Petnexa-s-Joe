@@ -100,7 +100,7 @@ function Users() {
   const isOwner = user?.role === 'owner'
   const { data, error, run } = useAdminData<AdminUser[]>('/admin/users')
   const [q, setQ] = useState('')
-  const blank = { name: '', email: '', password: '', role: 'admin' }
+  const blank = { name: '', email: '', password: '', role: isOwner ? 'admin' : 'pet_owner' }
   const [form, setForm] = useState(blank)
   const set = (k: keyof typeof blank, v: string) => setForm((f) => ({ ...f, [k]: v }))
 
@@ -115,7 +115,6 @@ function Users() {
 
   return (
     <div className="space-y-5">
-      {isOwner && (
         <form onSubmit={create} className="card grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-5">
           <input className="input" placeholder="Name" aria-label="Name" value={form.name} onChange={(e) => set('name', e.target.value)} required />
           <input className="input" type="email" placeholder="Login email (username)" aria-label="Login email" autoComplete="off" value={form.email} onChange={(e) => set('email', e.target.value)} required />
@@ -124,13 +123,12 @@ function Users() {
             <button type="button" className={small} onClick={() => set('password', randomPassword())}>Generate</button>
           </div>
           <select className="input" aria-label="Role" value={form.role} onChange={(e) => set('role', e.target.value)}>
-            <option value="admin">Admin</option>
+            {isOwner && <option value="admin">Admin</option>}
             <option value="pet_owner">Pet Owner</option>
             <option value="farmer">Farmer</option>
           </select>
           <button className="btn-primary">Create account</button>
         </form>
-      )}
       <Search value={q} onChange={setQ} />
       <Status data={data} error={error} />
       {data && (
@@ -153,7 +151,7 @@ function Users() {
                 <div className="flex gap-2">
                   <button className={small} onClick={() => void run(`/admin/users/${u.id}`, 'PATCH', { blocked: !u.blocked })}>{u.blocked ? 'Unblock' : 'Block'}</button>
                   {isOwner && <button className={small} onClick={() => resetPass(u)}>New password</button>}
-                  {isOwner && <button className={danger} onClick={() => window.confirm(`Delete ${u.email} and all their pets?`) && void run(`/admin/users/${u.id}`, 'DELETE')}>Delete</button>}
+                  <button className={danger} onClick={() => window.confirm(`Delete ${u.email} and all their pets?`) && void run(`/admin/users/${u.id}`, 'DELETE')}>Delete</button>
                 </div>
               ),
             ],
