@@ -7,12 +7,15 @@ import type { Pet, PetType } from '../types'
 import { fileToAvatar, todayISO } from '../lib/utils'
 import { useVaccineRules } from '../hooks/useVaccineRules'
 import { vaccinePreview } from '../lib/schedule'
+import { useToast } from '../context/ToastContext'
 
 type PetInput = Omit<Pet, 'id' | 'emergency'>
 
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024
+
 interface Props {
   initial?: Pet
-  onSave: (data: PetInput) => void
+  onSave: (data: PetInput) => void | Promise<void>
   onCancel: () => void
   types?: PetType[]
   variant?: 'pet' | 'farm'
@@ -40,9 +43,11 @@ export default function PetForm({
     birthDate: initial?.birthDate ?? '',
     photo: initial?.photo ?? '',
   })
+  const toast = useToast()
   const [error, setError] = useState('')
   const [photoError, setPhotoError] = useState('')
   const [photoBusy, setPhotoBusy] = useState(false)
+  const [saving, setSaving] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const { rules } = useVaccineRules()
   // Breeds listed in the uploaded schedule are offered as choices; any other breed can still be typed.
@@ -52,24 +57,43 @@ export default function PetForm({
 
   const preview = vaccinePreview(form.type, form.breed, rules)
 
+  const photoFailure = (message: string) => {
+    setPhotoError(message)
+    toast(message, 'error')
+  }
+
   const choosePhoto = async (file?: File) => {
     if (!file) return
     setPhotoError('')
+    if (!file.type.startsWith('image/')) {
+      photoFailure('Please choose an image file (JPG, PNG, or WebP).')
+      return
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      photoFailure('That photo is larger than 5 MB. Choose a smaller image.')
+      return
+    }
     setPhotoBusy(true)
     try {
       const photo = await fileToAvatar(file, 360)
       set('photo', photo)
     } catch {
-      setPhotoError('Could not use that image. Try a different photo.')
+      photoFailure('Could not use that image. Try a different photo.')
     } finally {
       setPhotoBusy(false)
     }
   }
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (saving || photoBusy) return
     if (!form.name.trim()) return setError(farmForm ? 'Enter your animal\u2019s name.' : 'Enter your pet\u2019s name.')
-    onSave({ ...form, name: form.name.trim(), breed: form.breed.trim(), photo: form.photo || '' })
+    setSaving(true)
+    try {
+      await onSave({ ...form, name: form.name.trim(), breed: form.breed.trim(), photo: form.photo || '' })
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -148,8 +172,11 @@ export default function PetForm({
         <input type="date" className="input" max={todayISO()} value={form.birthDate} onChange={(e) => set('birthDate', e.target.value)} />
       </Field>
       <div className="mt-2 flex justify-end gap-3">
-        <button type="button" onClick={onCancel} className="btn-ghost">Cancel</button>
-        <button type="submit" className="btn-primary" disabled={photoBusy}>{initial ? 'Save changes' : (submitLabel ?? (farmForm ? 'Add farm animal' : 'Add pet'))}</button>
+        <button type="button" onClick={onCancel} className="btn-ghost" disabled={saving}>Cancel</button>
+        <button type="submit" className="btn-primary" disabled={photoBusy || saving}>
+          {(photoBusy || saving) && <Loader2 className="h-4 w-4 animate-spin" />}
+          {saving ? 'Saving…' : (initial ? 'Save changes' : (submitLabel ?? (farmForm ? 'Add farm animal' : 'Add pet')))}
+        </button>
       </div>
     </form>
   )

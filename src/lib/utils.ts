@@ -85,14 +85,33 @@ export function fileToAvatar(file: File, size = 256): Promise<string> {
     const img = new Image()
     const url = URL.createObjectURL(file)
     img.onload = () => {
-      const canvas = document.createElement('canvas')
-      canvas.width = canvas.height = size
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return reject(new Error('Canvas not supported'))
-      const side = Math.min(img.width, img.height)
-      ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size)
-      URL.revokeObjectURL(url)
-      resolve(canvas.toDataURL('image/jpeg', 0.82))
+      try {
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = size
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          URL.revokeObjectURL(url)
+          reject(new Error('Canvas not supported'))
+          return
+        }
+        // Flatten transparent images onto white instead of JPEG's default black.
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(0, 0, size, size)
+        ctx.imageSmoothingEnabled = true
+        ctx.imageSmoothingQuality = 'high'
+        const side = Math.min(img.width, img.height)
+        ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size)
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82)
+        URL.revokeObjectURL(url)
+        if (!dataUrl.startsWith('data:image/')) {
+          reject(new Error('Could not prepare that image'))
+          return
+        }
+        resolve(dataUrl)
+      } catch {
+        URL.revokeObjectURL(url)
+        reject(new Error('Could not prepare that image'))
+      }
     }
     img.onerror = () => {
       URL.revokeObjectURL(url)

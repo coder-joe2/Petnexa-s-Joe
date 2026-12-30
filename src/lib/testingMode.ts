@@ -232,7 +232,7 @@ export function localApiRequest<T>(path: string, method = 'GET', body?: unknown)
       saveStore(store)
       return clone(pet) as T
     }
-    if (parts.length === 2 && verb === 'PATCH') {
+    if (parts.length === 2 && (verb === 'PATCH' || verb === 'PUT')) {
       const store = getStore()
       const pet = store.pets.find((p) => p.id === parts[1])
       if (!pet) throw new LocalApiError(404, 'Pet not found.')

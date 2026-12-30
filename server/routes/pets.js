@@ -39,11 +39,14 @@ r.post('/', async (req, res) => {
   res.json({ ...created.toJSON(), workspace: workspaceFrom(created.workspace, created.type) })
 })
 
-r.patch('/:id', async (req, res) => {
+const updatePet = async (req, res) => {
   const pet = await Pet.findOneAndUpdate({ _id: req.params.id, ownerId: req.userId }, pick(req.body), { new: true })
   if (!pet) return res.status(404).json({ error: 'Pet not found.' })
   res.json({ ...pet.toJSON(), workspace: workspaceFrom(pet.workspace, pet.type) })
-})
+}
+
+r.patch('/:id', updatePet)
+r.put('/:id', updatePet)
 
 r.delete('/:id', async (req, res) => {
   await Pet.deleteOne({ _id: req.params.id, ownerId: req.userId })

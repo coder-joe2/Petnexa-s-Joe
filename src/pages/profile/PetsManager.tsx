@@ -148,6 +148,7 @@ export default function PetsManager({ variant = 'pet' }: { variant?: 'pet' | 'fa
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? (farm ? 'Add a farm animal' : 'Add a pet') : (farm ? 'Edit farm animal' : 'Edit pet')}>
         {editing !== null && (
           <PetForm
+            key={editing === 'new' ? 'new' : editing.id}
             initial={editing === 'new' ? undefined : editing}
             types={types}
             variant={farm ? 'farm' : 'pet'}
@@ -158,11 +159,14 @@ export default function PetsManager({ variant = 'pet' }: { variant?: 'pet' | 'fa
             onSave={async (data) => {
               if (editing === 'new') {
                 const workspace = farm ? 'farmer' : 'pet_owner'
-                if (await addPet({ ...data, workspace })) {
-                  if (farm) setOpenFolders((current) => ({ ...current, [data.type]: true }))
-                  toast(`${data.name} added`)
-                }
-              } else { if (await updatePet(editing.id, data)) toast(`${data.name} updated`) }
+                const created = await addPet({ ...data, workspace })
+                if (!created) return
+                if (farm) setOpenFolders((current) => ({ ...current, [data.type]: true }))
+                toast(`${data.name} added`)
+              } else {
+                if (!(await updatePet(editing.id, data))) return
+                toast(`${data.name} updated`)
+              }
               setEditing(null)
             }}
           />

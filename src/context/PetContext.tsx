@@ -118,7 +118,9 @@ export function PetProvider({ userId, children }: { userId: string; children: Re
     addPet: async (pet) => {
       try {
         const created = await api<Pet>('/pets', 'POST', pet)
-        const saved = { ...created, workspace: created.workspace ?? pet.workspace ?? workspace }
+        // Merge over the submitted pet so an older API that omits `photo` from its
+        // response never drops the uploaded image from React state or the cache.
+        const saved = { ...pet, ...created, workspace: created.workspace ?? pet.workspace ?? workspace }
         apply([...petsRef.current, saved], vaccinesRef.current)
         return saved
       } catch (e) { fail(e); return null }
@@ -130,7 +132,10 @@ export function PetProvider({ userId, children }: { userId: string; children: Re
       apply(optimistic, vaccinesRef.current)
       try {
         const saved = await api<Pet>(`/pets/${id}`, 'PATCH', patch)
-        apply(petsRef.current.map((p) => (p.id === id ? { ...saved, workspace: saved.workspace ?? p.workspace } : p)), vaccinesRef.current)
+        apply(
+          petsRef.current.map((p) => (p.id === id ? { ...p, ...patch, ...saved, workspace: saved.workspace ?? p.workspace } : p)),
+          vaccinesRef.current,
+        )
         return true
       } catch (e) {
         apply(before, vaccinesRef.current)
