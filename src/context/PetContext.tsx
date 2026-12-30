@@ -3,6 +3,7 @@ import { PawPrint } from 'lucide-react'
 import type { Pet, Vaccine } from '../types'
 import { api, errorText } from '../lib/api'
 import { readCachedPets, writeCachedPets } from '../lib/cache'
+import { loadUnviewedPinIds, saveUnviewedPinIds } from '../lib/calendarPins'
 import { getSessionSync } from '../lib/sessionSync'
 import { petWorkspace, workspaceFor } from '../lib/roles'
 import { useAuth } from './AuthContext'
@@ -18,6 +19,10 @@ interface PetContextValue {
   addVaccine: (v: Omit<Vaccine, 'id'>) => Promise<boolean>
   updateVaccine: (id: string, patch: Partial<Omit<Vaccine, 'id'>>) => Promise<boolean>
   removeVaccine: (id: string) => Promise<void>
+  /** IDs of newly pinned calendar entries that have not been opened in Calendar Records. */
+  unviewedPinIds: string[]
+  /** Clears the unviewed state for the given pinned entries. */
+  markPinsViewed: (ids: string[]) => void
 }
 
 const PetContext = createContext<PetContextValue | null>(null)
@@ -44,8 +49,24 @@ export function PetProvider({ userId, children }: { userId: string; children: Re
   const [allPets, setAllPets] = useState<Pet[]>(initial?.pets ?? [])
   const [allVaccines, setAllVaccines] = useState<Vaccine[]>(initial?.vaccines ?? [])
   const [loading, setLoading] = useState(initial === null)
+  const [unviewedPinIds, setUnviewedPinIds] = useState<string[]>(() => loadUnviewedPinIds(userId))
   const petsRef = useRef(allPets)
   const vaccinesRef = useRef(allVaccines)
+  const unviewedPinsRef = useRef(unviewedPinIds)
+
+  const applyUnviewedPins = useCallback((next: string[]) => {
+    unviewedPinsRef.current = next
+    setUnviewedPinIds(next)
+    saveUnviewedPinIds(userId, next)
+  }, [userId])
+
+  const markPinsViewed = useCallback((ids: string[]) => {
+    if (ids.length === 0) return
+    const remove = new Set(ids)
+    const current = unviewedPinsRef.current
+    const next = current.filter((id) => !remove.has(id))
+    if (next.length !== current.length) applyUnviewedPins(next)
+  }, [applyUnviewedPins])
 
   const apply = useCallback((nextPets: Pet[], nextVaccines: Vaccine[]) => {
     petsRef.current = nextPets
@@ -148,6 +169,11 @@ export function PetProvider({ userId, children }: { userId: string; children: Re
       const beforePets = petsRef.current
       const beforeVaccines = vaccinesRef.current
       apply(beforePets.filter((p) => p.id !== id), beforeVaccines.filter((v) => v.petId !== id))
+      const removedPinIds = new Set(beforeVaccines.filter((v) => v.petId === id).map((v) => v.id))
+      if (removedPinIds.size > 0) {
+        const nextUnviewed = unviewedPinsRef.current.filter((pinId) => !removedPinIds.has(pinId))
+        if (nextUnviewed.length !== unviewedPinsRef.current.length) applyUnviewedPins(nextUnviewed)
+      }
       try { await api(`/pets/${id}`, 'DELETE') }
       catch (e) { apply(beforePets, beforeVaccines); fail(e) }
     },
@@ -156,6 +182,9 @@ export function PetProvider({ userId, children }: { userId: string; children: Re
       try {
         const created = await api<Vaccine>('/vaccines', 'POST', v)
         apply(petsRef.current, [...vaccinesRef.current, created])
+        if (!unviewedPinsRef.current.includes(created.id)) {
+          applyUnviewedPins([...unviewedPinsRef.current, created.id])
+        }
         return true
       } catch (e) { fail(e); return false }
     },
@@ -177,9 +206,15 @@ export function PetProvider({ userId, children }: { userId: string; children: Re
     removeVaccine: async (id) => {
       const before = vaccinesRef.current
       apply(petsRef.current, before.filter((v) => v.id !== id))
+      if (unviewedPinsRef.current.includes(id)) {
+        applyUnviewedPins(unviewedPinsRef.current.filter((pinId) => pinId !== id))
+      }
       try { await api(`/vaccines/${id}`, 'DELETE') }
       catch (e) { apply(petsRef.current, before); fail(e) }
     },
+
+    unviewedPinIds,
+    markPinsViewed,
   }
 
   return <PetContext.Provider value={value}>{children}</PetContext.Provider>

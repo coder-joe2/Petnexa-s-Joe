@@ -5,6 +5,8 @@ import UserAvatar from './UserAvatar'
 import { useAuth } from '../context/AuthContext'
 import { useCartOptional } from '../context/CartContext'
 import { useNotifications } from '../context/NotificationContext'
+import { usePetsOptional } from '../context/PetContext'
+import { unviewedPinnedDateCount } from '../lib/calendarPins'
 import { isNotificationDelivered } from '../lib/notifications'
 import { formatDate, formatTimeLabel } from '../lib/utils'
 import { homeRouteFor, isFarmer } from '../lib/roles'
@@ -110,6 +112,8 @@ function PublicNavbar({ route, onNavigate }: Props) {
 function AuthedNavbar({ route, onNavigate }: Props) {
   const { user, logout } = useAuth()
   const cart = useCartOptional()
+  const petsCtx = usePetsOptional()
+  const calendarUnviewed = petsCtx ? unviewedPinnedDateCount(petsCtx.vaccines, petsCtx.unviewedPinIds) : 0
   const { notifications, unreadCount, permission, requestPermission, markAllRead, deleteNotification } = useNotifications()
   const [drop, setDrop] = useState(false)
   const [notif, setNotif] = useState(false)
@@ -165,6 +169,7 @@ function AuthedNavbar({ route, onNavigate }: Props) {
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
           {authedNav.map(({ route: r, label, icon: Icon }) => {
             const active = isActiveRoute(route, r)
+            const showUnviewed = (r === 'vaccination' || r === 'calendar') && calendarUnviewed > 0
             return (
               <button
                 key={r}
@@ -182,6 +187,17 @@ function AuthedNavbar({ route, onNavigate }: Props) {
               >
                 <Icon className="h-4 w-4" />
                 {label}
+                {showUnviewed && (
+                  <span
+                    data-unviewed-pins={calendarUnviewed}
+                    aria-label={`${calendarUnviewed} unviewed pinned ${calendarUnviewed === 1 ? 'date' : 'dates'}`}
+                    className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold leading-none ${
+                      active ? 'bg-white text-brand-700' : 'bg-brand-500 text-white'
+                    }`}
+                  >
+                    {calendarUnviewed > 9 ? '9+' : calendarUnviewed}
+                  </span>
+                )}
               </button>
             )
           })}

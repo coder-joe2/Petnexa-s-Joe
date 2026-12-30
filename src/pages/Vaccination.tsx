@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, CalendarClock, CalendarDays, Check, ClipboardList, PawPrint, Pencil, Plus, SmilePlus, Stethoscope, Trash2, X } from 'lucide-react'
 import PetPicker from '../components/PetPicker'
 import EmptyState from '../components/EmptyState'
@@ -13,6 +13,7 @@ import { hasSchedule, suggestVaccines, type Suggestion } from '../lib/schedule'
 import { useAuth } from '../context/AuthContext'
 import { usePets } from '../context/PetContext'
 import { useToast } from '../context/ToastContext'
+import { unviewedPinnedDateCount } from '../lib/calendarPins'
 import type { Route } from '../hooks/useRoute'
 import {
   isValidReminderTime,
@@ -40,7 +41,7 @@ export default function Vaccination({
   const farm = variant === 'farm'
   const homeRoute: Route = farm ? 'farm-addpet' : 'addpet'
   const addLabel = farm ? 'Add Calendar Entry' : 'Add Vaccination'
-  const { pets, vaccines, updatePet, addVaccine, updateVaccine, removeVaccine } = usePets()
+  const { pets, vaccines, updatePet, addVaccine, updateVaccine, removeVaccine, unviewedPinIds, markPinsViewed } = usePets()
   const { user } = useAuth()
   const preferredTime = () => {
     const saved = loadPreferredReminderTime(user?.id)
@@ -61,6 +62,15 @@ export default function Vaccination({
   const [editingVaccine, setEditingVaccine] = useState<Vaccine | null>(null)
 
   const pet = pets.find((p) => p.id === petId) ?? pets[0]
+  const records = pet ? vaccines.filter((v) => v.petId === pet.id).sort((a, b) => a.dueDate.localeCompare(b.dueDate)) : []
+  const workspaceRecordIdsKey = vaccines.map((record) => record.id).join(',')
+
+  // Opening Calendar Records (which can switch between all pets) marks every
+  // pinned entry in this workspace as viewed, clearing the badge everywhere.
+  useEffect(() => {
+    if (view !== 'records' || !workspaceRecordIdsKey) return
+    markPinsViewed(workspaceRecordIdsKey.split(',').filter(Boolean))
+  }, [view, workspaceRecordIdsKey, markPinsViewed])
 
   if (!pet) {
     return (
@@ -75,10 +85,10 @@ export default function Vaccination({
     )
   }
 
-  const records = vaccines.filter((v) => v.petId === pet.id).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
   const done = records.filter((r) => r.givenDate).length
   const pct = records.length ? Math.round((done / records.length) * 100) : 0
   const circ = 2 * Math.PI * 42
+  const unviewedCount = unviewedPinnedDateCount(vaccines, unviewedPinIds)
 
   const changePet = (id: string) => {
     setPetId(id)
@@ -161,6 +171,7 @@ export default function Vaccination({
   const addSuggestion = (s: Suggestion) => addVaccine({ petId: pet.id, name: s.name, dueDate: s.dueDate, reminder: true, reminderTime: preferredTime() })
 
   const openRecords = () => {
+    markPinsViewed(vaccines.map((record) => record.id))
     setPickingDate(false)
     setPromptDate(null)
     setPendingName('')
@@ -181,7 +192,7 @@ export default function Vaccination({
 
   return (
     <div className="container-x py-10">
-      {farm && view === 'records' ? (
+      {view === 'records' ? (
         <>
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <button type="button" className="btn-ghost self-start px-3.5 py-2" onClick={openTracker}>
@@ -192,7 +203,7 @@ export default function Vaccination({
 
           <section className="grid min-w-0 gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-bold">{farm ? 'Calendar Records' : 'Vaccination Records'}</h2>
+              <h2 className="text-lg font-bold">Calendar Records</h2>
               <button type="button" className="btn-primary px-4 py-2" onClick={addFromRecords}>
                 <Plus className="h-4 w-4" /> {addLabel}
               </button>
@@ -222,25 +233,37 @@ export default function Vaccination({
 
           <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
             <aside className="contents lg:sticky lg:top-24 lg:flex lg:flex-col lg:gap-4 lg:self-start">
-              <div className="card order-1 flex animate-fade-up items-center gap-4 p-4">
-                <div className="relative h-16 w-16 shrink-0 lg:h-20 lg:w-20" role="img" aria-label={`${pet.name}'s vaccination progress: ${pct}%`}>
-                  <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
-                    <circle cx="50" cy="50" r="42" fill="none" strokeWidth="9" className="stroke-ink-100" />
-                    <circle cx="50" cy="50" r="42" fill="none" strokeWidth="9" strokeLinecap="round" className="stroke-leaf-500 transition-all duration-1000 ease-out" strokeDasharray={circ} strokeDashoffset={circ * (1 - pct / 100)} />
-                  </svg>
-                  <div className="absolute inset-0 grid place-items-center"><span className="font-display text-lg font-extrabold lg:text-2xl">{pct}%</span></div>
-                </div>
-                {farm ? (
-                  <button
-                    type="button"
-                    onClick={openRecords}
-                    className="btn-primary min-w-0 flex-1 px-3 py-2.5 text-[13px] leading-tight lg:px-4"
-                  >
-                    <ClipboardList className="h-4 w-4 shrink-0" />
-                    <span>Calendar Records</span>
-                  </button>
-                ) : (
+              <div className="card order-1 flex animate-fade-up flex-col gap-3 p-4">
+                <div className="flex items-center gap-4">
+                  <div className="relative h-16 w-16 shrink-0 lg:h-20 lg:w-20" role="img" aria-label={`${pet.name}'s vaccination progress: ${pct}%`}>
+                    <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+                      <circle cx="50" cy="50" r="42" fill="none" strokeWidth="9" className="stroke-ink-100" />
+                      <circle cx="50" cy="50" r="42" fill="none" strokeWidth="9" strokeLinecap="round" className="stroke-leaf-500 transition-all duration-1000 ease-out" strokeDasharray={circ} strokeDashoffset={circ * (1 - pct / 100)} />
+                    </svg>
+                    <div className="absolute inset-0 grid place-items-center"><span className="font-display text-lg font-extrabold lg:text-2xl">{pct}%</span></div>
+                  </div>
                   <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={openRecords}
+                      className="btn-primary w-full min-w-0 px-3 py-2.5 text-[13px] leading-tight lg:px-4"
+                    >
+                      <ClipboardList className="h-4 w-4 shrink-0" />
+                      <span>Calendar Records</span>
+                      {unviewedCount > 0 && (
+                        <span
+                          data-unviewed-pins={unviewedCount}
+                          aria-label={`${unviewedCount} unviewed pinned ${unviewedCount === 1 ? 'date' : 'dates'}`}
+                          className="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-white px-1.5 text-[11px] font-bold text-brand-600"
+                        >
+                          {unviewedCount > 99 ? '99+' : unviewedCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                </div>
+                {!farm && (
+                  <div>
                     <p className="text-sm font-bold">{done} of {records.length} done</p>
                     <p className="mt-0.5 text-xs text-ink-500">Vaccination progress for {pet.name}</p>
                   </div>
@@ -290,25 +313,6 @@ export default function Vaccination({
                 </div>
               )}
 
-              {farm && (
-                <div className="order-6 grid min-w-0 gap-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-lg font-bold">Records</h2>
-                    {records.length > 0 && (
-                      <span className="text-xs font-semibold text-ink-500">
-                        {records.length} {records.length === 1 ? 'entry' : 'entries'}
-                      </span>
-                    )}
-                  </div>
-                  {records.length === 0 ? (
-                    <p className="rounded-2xl border border-dashed border-ink-200 bg-white px-4 py-4 text-sm text-ink-500">
-                      No records pinned yet. Select a date on the calendar to add one.
-                    </p>
-                  ) : (
-                    <CalendarRecordsList records={records} onEdit={openEdit} onDelete={deleteRecord} onMarkDone={markRecordDone} />
-                  )}
-                </div>
-              )}
             </section>
           </div>
         </>

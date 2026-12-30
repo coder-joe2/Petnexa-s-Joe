@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import BottomNav from './components/BottomNav'
@@ -9,6 +9,7 @@ import { PetProvider } from './context/PetContext'
 import { NotificationProvider } from './context/NotificationContext'
 import { CartProvider } from './context/CartContext'
 import { useRoute, type Route } from './hooks/useRoute'
+import { useSwipeNavigation } from './hooks/useSwipeNavigation'
 import { canAccessRoute, homeRouteFor, isFarmer } from './lib/roles'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
@@ -29,12 +30,18 @@ import AddFarmPet from './pages/farmer/AddFarmPet'
 import FarmCalendar from './pages/farmer/Calendar'
 import ActivityTracker from './pages/farmer/ActivityTracker'
 
+const PET_OWNER_TABS: Route[] = ['addpet', 'vaccination', 'community', 'emergency', 'profile']
+const FARMER_TABS: Route[] = ['farm-addpet', 'calendar', 'community', 'activity', 'profile']
+
 function Shell() {
   const { route, go, replace } = useRoute()
   const { user } = useAuth()
   const homeRoute = homeRouteFor(user)
   const farmer = isFarmer(user)
   const isEntryRoute = route === 'home' || route === 'login' || route === 'register'
+  const swipeAreaRef = useRef<HTMLDivElement>(null)
+  const mainRef = useRef<HTMLElement>(null)
+  const previousRouteRef = useRef<Route | null>(null)
 
   // Also mark <body> so portalled dialogs and the fixed chat widget inherit the Farmer theme.
   useEffect(() => {
@@ -49,6 +56,38 @@ function Shell() {
   useEffect(() => {
     if (shellRoute !== route) replace(shellRoute)
   }, [shellRoute, route, replace])
+
+  const tabs = farmer ? FARMER_TABS : PET_OWNER_TABS
+  useSwipeNavigation(swipeAreaRef, (direction) => {
+    const index = tabs.indexOf(shellRoute)
+    if (index < 0) return
+    const next = tabs[index + (direction === 'next' ? 1 : -1)]
+    if (next) go(next)
+  })
+
+  // Slide the new page in from the direction of travel (Instagram-style tab swipe).
+  useLayoutEffect(() => {
+    const previous = previousRouteRef.current
+    previousRouteRef.current = shellRoute
+    if (!previous || previous === shellRoute) return
+    const el = mainRef.current
+    if (!el || typeof el.animate !== 'function') return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const from = tabs.indexOf(previous)
+    const to = tabs.indexOf(shellRoute)
+    const direction = from >= 0 && to >= 0 && from !== to ? (to > from ? 1 : -1) : 0
+    if (direction === 0) {
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' })
+      return
+    }
+    el.animate(
+      [
+        { opacity: 0.65, transform: `translate3d(${direction * 34}px, 0, 0)` },
+        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+      ],
+      { duration: 280, easing: 'cubic-bezier(.2,.7,.2,1)' },
+    )
+  }, [shellRoute, tabs])
 
   const pages: Record<Route, JSX.Element> = {
     home: homeRoute === 'farm-addpet' ? <AddFarmPet /> : <AddPet onNavigate={go} />,
@@ -73,7 +112,9 @@ function Shell() {
   return (
     <div className={`flex min-h-screen flex-col ${farmer ? 'farmer-theme' : ''}`}>
       <Navbar route={shellRoute} onNavigate={go} />
-      <main key={shellRoute} className="flex-1 animate-fade-in pb-[calc(10rem_+_env(safe-area-inset-bottom))] lg:pb-24">{pages[shellRoute]}</main>
+      <div ref={swipeAreaRef} className="flex flex-1 flex-col overflow-x-clip overscroll-x-none">
+        <main ref={mainRef} key={shellRoute} className="flex-1 pb-[calc(10rem_+_env(safe-area-inset-bottom))] lg:pb-24">{pages[shellRoute]}</main>
+      </div>
       <Footer reserveChatSpace />
       <BottomNav route={shellRoute} onNavigate={go} />
       <CartDrawer />

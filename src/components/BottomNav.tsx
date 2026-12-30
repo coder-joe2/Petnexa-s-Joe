@@ -1,6 +1,8 @@
 import { CalendarDays, ClipboardList, PawPrint, QrCode, User as UserIcon, Users, type LucideIcon } from 'lucide-react'
 import type { Route } from '../hooks/useRoute'
 import { useAuth } from '../context/AuthContext'
+import { usePetsOptional } from '../context/PetContext'
+import { unviewedPinnedDateCount } from '../lib/calendarPins'
 import { isFarmer } from '../lib/roles'
 
 interface Props {
@@ -18,7 +20,9 @@ interface NavItem {
 
 export default function BottomNav({ route, onNavigate }: Props) {
   const { user } = useAuth()
+  const petsCtx = usePetsOptional()
   const farmer = isFarmer(user)
+  const calendarUnviewed = petsCtx ? unviewedPinnedDateCount(petsCtx.vaccines, petsCtx.unviewedPinIds) : 0
   const addPetActive = route === 'addpet' || route === 'home' || route === 'login' || route === 'register'
   const farmPetActive = route === 'farm-addpet' || route === 'home' || route === 'login' || route === 'register'
 
@@ -48,27 +52,39 @@ export default function BottomNav({ route, onNavigate }: Props) {
       }`}
     >
       <div className="mx-auto grid max-w-lg grid-cols-5 gap-1 px-3 py-2">
-        {items.map(({ key, label, icon: Icon, active, onClick }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={onClick}
-            aria-label={label}
-            title={label}
-            aria-current={active ? 'page' : undefined}
-            className={`grid h-11 place-items-center rounded-xl transition active:scale-95 ${
-              active
-                ? farmer
-                  ? 'bg-brand-600 text-white shadow-md shadow-brand-500/25'
-                  : 'bg-ink-900 text-white shadow-md'
-                : farmer
-                  ? 'text-ink-500 hover:bg-brand-50 hover:text-brand-700'
-                  : 'text-ink-500 hover:bg-ink-50 hover:text-ink-900'
-            }`}
-          >
-            <Icon className="h-5 w-5" />
-          </button>
-        ))}
+        {items.map(({ key, label, icon: Icon, active, onClick }) => {
+          const showUnviewed = (key === 'vaccination' || key === 'calendar') && calendarUnviewed > 0
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={onClick}
+              aria-label={label}
+              title={label}
+              aria-current={active ? 'page' : undefined}
+              className={`relative grid h-11 place-items-center rounded-xl transition active:scale-95 ${
+                active
+                  ? farmer
+                    ? 'bg-brand-600 text-white shadow-md shadow-brand-500/25'
+                    : 'bg-ink-900 text-white shadow-md'
+                  : farmer
+                    ? 'text-ink-500 hover:bg-brand-50 hover:text-brand-700'
+                    : 'text-ink-500 hover:bg-ink-50 hover:text-ink-900'
+              }`}
+            >
+              <Icon className="h-5 w-5" />
+              {showUnviewed && (
+                <span
+                  data-unviewed-pins={calendarUnviewed}
+                  aria-label={`${calendarUnviewed} unviewed pinned ${calendarUnviewed === 1 ? 'date' : 'dates'}`}
+                  className="absolute right-1.5 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-brand-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white"
+                >
+                  {calendarUnviewed > 9 ? '9+' : calendarUnviewed}
+                </span>
+              )}
+            </button>
+          )
+        })}
       </div>
     </nav>
   )

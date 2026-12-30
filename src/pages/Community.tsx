@@ -130,14 +130,13 @@ function Feed() {
                 <p className="truncate font-semibold">{p.author}</p>
                 <p className="text-xs text-ink-500">{timeAgo(p.time)}</p>
               </div>
-              <div className="flex shrink-0 flex-col items-end gap-1.5">
+              <div className="flex shrink-0 flex-col items-end">
                 <span
-                  className={`chip ${postIsFarmer ? 'bg-leaf-100 text-leaf-600' : 'bg-brand-100 text-brand-700'}`}
+                  className={`chip ${postIsFarmer ? 'bg-leaf-100 text-leaf-600' : 'bg-orange-100 text-orange-700'}`}
                   data-role-badge={postIsFarmer ? 'farmer' : 'pet_owner'}
                 >
                   {postIsFarmer ? 'Farmer' : 'Pet Owner'}
                 </span>
-                <span className="chip bg-ink-100 text-ink-700">{p.tag}</span>
               </div>
             </header>
             <p className="mt-3 whitespace-pre-wrap text-ink-800">{p.text}</p>
