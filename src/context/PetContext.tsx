@@ -16,7 +16,7 @@ interface PetContextValue {
   updatePet: (id: string, patch: Partial<Omit<Pet, 'id'>>) => Promise<boolean>
   removePet: (id: string) => Promise<void>
   addVaccine: (v: Omit<Vaccine, 'id'>) => Promise<boolean>
-  updateVaccine: (id: string, patch: Partial<Omit<Vaccine, 'id'>>) => Promise<void>
+  updateVaccine: (id: string, patch: Partial<Omit<Vaccine, 'id'>>) => Promise<boolean>
   removeVaccine: (id: string) => Promise<void>
 }
 
@@ -161,9 +161,11 @@ export function PetProvider({ userId, children }: { userId: string; children: Re
       try {
         const saved = await api<Vaccine>(`/vaccines/${id}`, 'PATCH', patch)
         apply(petsRef.current, vaccinesRef.current.map((v) => (v.id === id ? saved : v)))
+        return true
       } catch (e) {
         apply(petsRef.current, before)
         fail(e)
+        return false
       }
     },
 

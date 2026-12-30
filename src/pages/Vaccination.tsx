@@ -7,6 +7,9 @@ import Field from '../components/Field'
 import PetForm from '../components/PetForm'
 import EmojiPicker from '../components/EmojiPicker'
 import VaccineCalendar from '../components/VaccineCalendar'
+import VaccineSuggestions from '../components/VaccineSuggestions'
+import { useVaccineRules } from '../hooks/useVaccineRules'
+import { hasSchedule, suggestVaccines, type Suggestion } from '../lib/schedule'
 import { useAuth } from '../context/AuthContext'
 import { usePets } from '../context/PetContext'
 import { useToast } from '../context/ToastContext'
@@ -38,8 +41,17 @@ export default function Vaccination({
   const homeRoute: Route = farm ? 'farm-addpet' : 'addpet'
   const addLabel = farm ? 'Add Calendar Entry' : 'Add Vaccination'
   const { pets, vaccines, updatePet, addVaccine, updateVaccine, removeVaccine } = usePets()
+  const { user } = useAuth()
+  const preferredTime = () => {
+    const saved = loadPreferredReminderTime(user?.id)
+    return isValidReminderTime(saved) ? saved : '09:00'
+  }
   const toast = useToast()
   const calendarRef = useRef<HTMLDivElement>(null)
+  const { rules, loading: rulesLoading } = useVaccineRules()
+  const [marking, setMarking] = useState<Vaccine | null>(null)
+  const [givenOn, setGivenOn] = useState(todayISO())
+  const [savingDone, setSavingDone] = useState(false)
   const [petId, setPetId] = useState(pets[0]?.id ?? '')
   const [view, setView] = useState<'tracker' | 'records'>('tracker')
   const [editingPet, setEditingPet] = useState(false)
@@ -75,6 +87,7 @@ export default function Vaccination({
     setPromptDate(null)
     setPendingName('')
     setEditingVaccine(null)
+    setMarking(null)
   }
 
   const startAdd = (name = '') => {
@@ -122,9 +135,30 @@ export default function Vaccination({
   }
 
   const markRecordDone = (record: Vaccine) => {
-    updateVaccine(record.id, { givenDate: todayISO() })
-    toast(`${record.name} marked as done`)
+    setGivenOn(todayISO())
+    setMarking(record)
   }
+
+  const confirmDone = async () => {
+    const record = marking
+    if (!record || savingDone || !givenOn || givenOn > todayISO()) return
+    setSavingDone(true)
+    if (await updateVaccine(record.id, { givenDate: givenOn })) {
+      // If the schedule has a next dose or booster for this vaccine, add it as a new pending entry.
+      const after = records.map((r) => (r.id === record.id ? { ...r, givenDate: givenOn } : r))
+      const before = new Set(suggestVaccines(pet, records, rules).filter((s) => s.tracked).map((s) => s.name))
+      const next = farm ? [] : suggestVaccines(pet, after, rules).filter((s) => !s.tracked && before.has(s.name))
+      let added = ''
+      for (const s of next) {
+        if (await addSuggestion(s)) added = ` Next dose added for ${formatDate(s.dueDate)}.`
+      }
+      toast(`${record.name} marked as done.${added}`)
+      setMarking(null)
+    }
+    setSavingDone(false)
+  }
+
+  const addSuggestion = (s: Suggestion) => addVaccine({ petId: pet.id, name: s.name, dueDate: s.dueDate, reminder: true, reminderTime: preferredTime() })
 
   const openRecords = () => {
     setPickingDate(false)
@@ -237,7 +271,19 @@ export default function Vaccination({
                 <VaccineCalendar key={pet.id} vaccines={records} petName={pet.name} onDateClick={chooseDate} />
               </div>
 
-              <div className="order-5 grid min-w-0 gap-3">
+              {!rulesLoading && (!farm || hasSchedule(pet, rules)) && (
+                <div className="order-5 min-w-0">
+                  <VaccineSuggestions
+                    key={pet.id}
+                    pet={pet}
+                    records={records}
+                    rules={rules}
+                    onAdd={async (s) => { if (await addSuggestion(s)) toast(`${s.name} added as pending`) }}
+                  />
+                </div>
+              )}
+
+              <div className="order-6 grid min-w-0 gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-lg font-bold">Records</h2>
                   {records.length > 0 && (
@@ -320,6 +366,22 @@ export default function Vaccination({
         )}
       </Modal>
 
+      <Modal open={marking !== null} onClose={() => setMarking(null)} title={`Mark ${marking?.name ?? ''} as done`}>
+        {marking && (
+          <div className="grid gap-4">
+            <Field label={farm ? 'Date done' : 'Date the vaccine was given'}>
+              <input type="date" className="input" max={todayISO()} value={givenOn} onChange={(e) => setGivenOn(e.target.value)} />
+            </Field>
+            <div className="flex justify-end gap-3">
+              <button type="button" className="btn-ghost" onClick={() => setMarking(null)} disabled={savingDone}>Cancel</button>
+              <button type="button" className="btn-primary" onClick={confirmDone} disabled={savingDone || !givenOn || givenOn > todayISO()}>
+                <Check className="h-4 w-4" /> {savingDone ? 'Saving…' : 'Mark as done'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
       <Modal open={editingPet} onClose={() => setEditingPet(false)} title={farm ? 'Edit farm animal' : 'Edit pet'}>
         {editingPet && (
           <PetForm
@@ -358,26 +420,26 @@ function CalendarRecordsList({ records, onEdit, onDelete, onMarkDone }: {
   onMarkDone: (record: Vaccine) => void
 }) {
   return (
-    <ul className="grid gap-3">
+    <ul className="grid grid-cols-1 gap-3">
       {records.map((r, i) => {
         const status = vaccineStatus(r)
         const days = daysUntil(r.dueDate)
         return (
-          <li key={r.id} style={{ animationDelay: `${Math.min(i, 6) * 40}ms` }} className="card flex animate-fade-up flex-wrap items-center gap-x-4 gap-y-3 p-4">
+          <li key={r.id} style={{ animationDelay: `${Math.min(i, 6) * 40}ms` }} className="card flex min-w-0 animate-fade-up flex-wrap items-center gap-x-4 gap-y-3 p-4">
             <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${r.emoji ? 'bg-white text-2xl leading-none shadow-sm ring-1 ring-ink-100' : status === 'done' ? 'bg-leaf-100 text-leaf-600' : 'bg-ink-50 text-ink-700'}`}>
               {r.emoji ? <span aria-hidden>{r.emoji}</span> : status === 'done' ? <Check className="h-5 w-5" /> : <CalendarDays className="h-5 w-5" />}
             </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold">
+            <div className="min-w-0 flex-1 basis-40">
+              <p className="break-words font-semibold">
                 {r.name} <span className="font-normal text-ink-500">· {formatDate(r.dueDate)}</span>
               </p>
               <p className="text-sm text-ink-500">{r.givenDate ? `Given on ${formatDate(r.givenDate)}` : `Due on ${formatDate(r.dueDate)}`}</p>
             </div>
-            <span className={`chip ${BADGE[status].cls}`}>{BADGE[status].label(days)}</span>
+            <span className={`chip ${BADGE[status].cls}`}>{r.givenDate ? '' : 'Pending · '}{BADGE[status].label(days)}</span>
             <div className="flex flex-wrap items-center gap-2">
               {!r.givenDate && (
                 <button type="button" className="btn-ghost px-3 py-2" onClick={() => onMarkDone(r)}>
-                  <Check className="h-4 w-4" /> Mark done
+                  <Check className="h-4 w-4" /> Mark as done
                 </button>
               )}
               <button type="button" className="btn-ghost px-3 py-2" aria-label={`Edit ${r.name}`} onClick={() => onEdit(r)}>
