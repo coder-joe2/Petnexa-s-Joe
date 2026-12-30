@@ -64,6 +64,7 @@ const petSchema = new Schema({
   breed: { type: String, default: '' },
   gender: { type: String, default: 'Male' },
   birthDate: { type: String, default: '' },
+  photo: { type: String, default: '' },
   emergency: Schema.Types.Mixed,
   isLost: { type: Boolean, default: false },
   // Keeps Pet Owner profiles and Farmer livestock profiles separate under one account.

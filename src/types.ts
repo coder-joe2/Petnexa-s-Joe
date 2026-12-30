@@ -96,6 +96,8 @@ export interface Pet {
   breed: string
   gender: 'Male' | 'Female'
   birthDate: string
+  /** Optional uploaded animal photo, stored as a small resized data URL. */
+  photo?: string
   emergency?: EmergencyInfo
   publicId?: string
   isLost?: boolean

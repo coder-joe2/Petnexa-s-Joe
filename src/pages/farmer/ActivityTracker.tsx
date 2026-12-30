@@ -260,7 +260,7 @@ function ActivityCard({ activity, userId, onRename, onDelete, onAddEntry, onUpda
   return (
     <section
       className={`animate-fade-up overflow-hidden rounded-3xl border bg-white transition ${
-        open ? 'border-brand-300 shadow-lg shadow-brand-500/10' : 'border-ink-100 shadow-sm'
+        open ? 'border-brand-300 shadow-lg shadow-brand-500/10' : 'border-brand-100 shadow-sm'
       }`}
     >
       {renaming ? (
@@ -278,7 +278,7 @@ function ActivityCard({ activity, userId, onRename, onDelete, onAddEntry, onUpda
               maxLength={80}
               autoFocus
             />
-            <button type="button" className="rounded-xl bg-ink-900 p-2.5 text-white transition hover:bg-ink-800" onClick={saveRename} aria-label="Save activity name">
+            <button type="button" className="rounded-xl bg-brand-600 p-2.5 text-white transition hover:bg-brand-700" onClick={saveRename} aria-label="Save activity name">
               <Check className="h-4 w-4" />
             </button>
             <button type="button" className="rounded-xl p-2.5 text-ink-500 transition hover:bg-ink-50 hover:text-ink-900" onClick={() => setRenaming(false)} aria-label="Cancel rename">
@@ -332,7 +332,7 @@ function ActivityCard({ activity, userId, onRename, onDelete, onAddEntry, onUpda
       )}
 
       {open && !renaming && (
-        <div id={`activity-records-${activity.id}`} className="animate-slide-down border-t border-ink-100 bg-ink-50/50 p-4 sm:p-5">
+        <div id={`activity-records-${activity.id}`} className="animate-slide-down border-t border-brand-100 bg-brand-50/40 p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-ink-800">Records</h3>

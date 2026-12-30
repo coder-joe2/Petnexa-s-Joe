@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
+import { Camera, Loader2 } from 'lucide-react'
 import Field from './Field'
-import { PET_TYPES } from '../data'
+import PetAvatar from './PetAvatar'
+import { FARM_PET_TYPES, PET_TYPES } from '../data'
 import type { Pet, PetType } from '../types'
-import { todayISO } from '../lib/utils'
+import { fileToAvatar, todayISO } from '../lib/utils'
 import { useVaccineRules } from '../hooks/useVaccineRules'
 import { vaccinePreview } from '../lib/schedule'
 
@@ -13,6 +15,7 @@ interface Props {
   onSave: (data: PetInput) => void
   onCancel: () => void
   types?: PetType[]
+  variant?: 'pet' | 'farm'
   nameLabel?: string
   namePlaceholder?: string
   submitLabel?: string
@@ -23,18 +26,24 @@ export default function PetForm({
   onSave,
   onCancel,
   types = PET_TYPES,
+  variant,
   nameLabel = 'Pet name',
   namePlaceholder = 'e.g. Bruno',
   submitLabel,
 }: Props) {
+  const farmForm = variant === 'farm' || types === FARM_PET_TYPES
   const [form, setForm] = useState<PetInput>({
     name: initial?.name ?? '',
     type: initial?.type ?? types[0] ?? 'Dog',
     breed: initial?.breed ?? '',
     gender: initial?.gender ?? 'Male',
     birthDate: initial?.birthDate ?? '',
+    photo: initial?.photo ?? '',
   })
   const [error, setError] = useState('')
+  const [photoError, setPhotoError] = useState('')
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
   const { rules } = useVaccineRules()
   // Breeds listed in the uploaded schedule are offered as choices; any other breed can still be typed.
   const breeds = [...new Set(rules.filter((r) => r.petType === form.type && r.breed).map((r) => r.breed))].sort()
@@ -43,14 +52,65 @@ export default function PetForm({
 
   const preview = vaccinePreview(form.type, form.breed, rules)
 
+  const choosePhoto = async (file?: File) => {
+    if (!file) return
+    setPhotoError('')
+    setPhotoBusy(true)
+    try {
+      const photo = await fileToAvatar(file, 360)
+      set('photo', photo)
+    } catch {
+      setPhotoError('Could not use that image. Try a different photo.')
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!form.name.trim()) return setError('Enter your pet\u2019s name.')
-    onSave({ ...form, name: form.name.trim(), breed: form.breed.trim() })
+    if (!form.name.trim()) return setError(farmForm ? 'Enter your animal\u2019s name.' : 'Enter your pet\u2019s name.')
+    onSave({ ...form, name: form.name.trim(), breed: form.breed.trim(), photo: form.photo || '' })
   }
 
   return (
     <form onSubmit={submit} className="grid gap-4" noValidate>
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-ink-100 bg-ink-50/60 p-3">
+        <PetAvatar type={form.type} image={form.photo || undefined} size="lg" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-ink-800">{farmForm ? 'Animal photo' : 'Pet photo'}</p>
+          <p className="mt-0.5 text-xs text-ink-500">Optional. Shown on the {farmForm ? 'animal folder and card' : 'pet card'}.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn-ghost px-3 py-2 text-xs"
+              onClick={() => fileRef.current?.click()}
+              disabled={photoBusy}
+            >
+              {photoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+              {photoBusy ? 'Preparing…' : form.photo ? 'Change photo' : 'Add photo'}
+            </button>
+            {form.photo && (
+              <button
+                type="button"
+                className="btn-ghost px-3 py-2 text-xs"
+                onClick={() => { set('photo', ''); setPhotoError('') }}
+                disabled={photoBusy}
+              >
+                Remove
+              </button>
+            )}
+          </div>
+          {photoError && <p className="mt-1.5 text-xs font-medium text-red-600" role="alert">{photoError}</p>}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            aria-label={farmForm ? 'Upload animal photo' : 'Upload pet photo'}
+            onChange={(e) => { void choosePhoto(e.target.files?.[0]); e.target.value = '' }}
+          />
+        </div>
+      </div>
       <Field label={nameLabel} error={error}>
         <input className="input" value={form.name} onChange={(e) => { set('name', e.target.value); setError('') }} placeholder={namePlaceholder} autoFocus />
       </Field>
@@ -81,15 +141,15 @@ export default function PetForm({
               <li key={v.name} className="break-words">{v.name} · from {v.weeks} weeks{v.optional ? ' (optional)' : ''}</li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-ink-500">After saving, open the Vaccines page to add them. Please confirm with your vet.</p>
+          <p className="mt-2 text-xs text-ink-500">After saving, open the Calendar page to add them. Please confirm with your vet.</p>
         </div>
       )}
-      <Field label="Date of birth" hint="Optional. Used to show your pet's age.">
+      <Field label="Date of birth" hint={farmForm ? 'Optional. Used to show age.' : "Optional. Used to show your pet's age."}>
         <input type="date" className="input" max={todayISO()} value={form.birthDate} onChange={(e) => set('birthDate', e.target.value)} />
       </Field>
       <div className="mt-2 flex justify-end gap-3">
         <button type="button" onClick={onCancel} className="btn-ghost">Cancel</button>
-        <button type="submit" className="btn-primary">{initial ? 'Save changes' : (submitLabel ?? 'Add pet')}</button>
+        <button type="submit" className="btn-primary" disabled={photoBusy}>{initial ? 'Save changes' : (submitLabel ?? (farmForm ? 'Add farm animal' : 'Add pet'))}</button>
       </div>
     </form>
   )

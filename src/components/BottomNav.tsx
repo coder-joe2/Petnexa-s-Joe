@@ -1,4 +1,4 @@
-import { CalendarDays, ClipboardList, PawPrint, QrCode, Syringe, User as UserIcon, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, ClipboardList, PawPrint, QrCode, User as UserIcon, Users, type LucideIcon } from 'lucide-react'
 import type { Route } from '../hooks/useRoute'
 import { useAuth } from '../context/AuthContext'
 import { isFarmer } from '../lib/roles'
@@ -32,7 +32,7 @@ export default function BottomNav({ route, onNavigate }: Props) {
       ]
     : [
         { key: 'addpet', label: 'Add Pet', icon: PawPrint, active: addPetActive, onClick: () => onNavigate('addpet') },
-        { key: 'vaccination', label: 'Vaccination', icon: Syringe, active: route === 'vaccination', onClick: () => onNavigate('vaccination') },
+        { key: 'vaccination', label: 'Calendar', icon: CalendarDays, active: route === 'vaccination', onClick: () => onNavigate('vaccination') },
         { key: 'community', label: 'Community', icon: Users, active: route === 'community', onClick: () => onNavigate('community') },
         { key: 'emergency', label: 'Emergency QR Code', icon: QrCode, active: route === 'emergency', onClick: () => onNavigate('emergency') },
         { key: 'profile', label: 'Profile', icon: UserIcon, active: route === 'profile', onClick: () => onNavigate('profile') },
@@ -41,7 +41,11 @@ export default function BottomNav({ route, onNavigate }: Props) {
   return (
     <nav
       aria-label="Mobile bottom navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-100 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(14,42,48,0.08)] backdrop-blur-lg lg:hidden"
+      className={`fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden ${
+        farmer
+          ? 'border-brand-100 bg-white/95 shadow-[0_-8px_24px_rgba(22,138,91,0.14)]'
+          : 'border-ink-100 bg-white/95 shadow-[0_-8px_24px_rgba(14,42,48,0.08)]'
+      }`}
     >
       <div className="mx-auto grid max-w-lg grid-cols-5 gap-1 px-3 py-2">
         {items.map(({ key, label, icon: Icon, active, onClick }) => (
@@ -53,7 +57,13 @@ export default function BottomNav({ route, onNavigate }: Props) {
             title={label}
             aria-current={active ? 'page' : undefined}
             className={`grid h-11 place-items-center rounded-xl transition active:scale-95 ${
-              active ? 'bg-ink-900 text-white shadow-md' : 'text-ink-500 hover:bg-ink-50 hover:text-ink-900'
+              active
+                ? farmer
+                  ? 'bg-brand-600 text-white shadow-md shadow-brand-500/25'
+                  : 'bg-ink-900 text-white shadow-md'
+                : farmer
+                  ? 'text-ink-500 hover:bg-brand-50 hover:text-brand-700'
+                  : 'text-ink-500 hover:bg-ink-50 hover:text-ink-900'
             }`}
           >
             <Icon className="h-5 w-5" />

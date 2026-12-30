@@ -7,7 +7,7 @@ const r = Router()
 r.use(requireAuth)
 
 // Only these fields can be changed by the client. ownerId and publicId are never accepted.
-const FIELDS = ['name', 'type', 'breed', 'gender', 'birthDate', 'emergency', 'isLost']
+const FIELDS = ['name', 'type', 'breed', 'gender', 'birthDate', 'photo', 'emergency', 'isLost']
 const pick = (body = {}) => Object.fromEntries(FIELDS.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]))
 
 // Farm animal types keep older records (created before workspaces existed) in the farmer workspace.
@@ -20,7 +20,7 @@ r.get('/', async (req, res) => {
   // Lean projection: only fields the app shows, served by the ownerId+createdAt index.
   const pets = await Pet.find({ ownerId: req.userId })
     .sort({ createdAt: 1 })
-    .select('name type breed gender birthDate emergency isLost workspace publicId createdAt updatedAt')
+    .select('name type breed gender birthDate photo emergency isLost workspace publicId createdAt updatedAt')
     .lean()
   res.json(pets.map((p) => {
     const client = toClient(p)

@@ -181,7 +181,7 @@ export default function Vaccination({
 
   return (
     <div className="container-x py-10">
-      {view === 'records' ? (
+      {farm && view === 'records' ? (
         <>
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <button type="button" className="btn-ghost self-start px-3.5 py-2" onClick={openTracker}>
@@ -230,14 +230,21 @@ export default function Vaccination({
                   </svg>
                   <div className="absolute inset-0 grid place-items-center"><span className="font-display text-lg font-extrabold lg:text-2xl">{pct}%</span></div>
                 </div>
-                <button
-                  type="button"
-                  onClick={openRecords}
-                  className="btn-dark min-w-0 flex-1 px-3 py-2.5 text-[13px] leading-tight lg:px-4"
-                >
-                  <ClipboardList className="h-4 w-4 shrink-0" />
-                  <span>{farm ? 'Calendar Records' : 'Vaccination Records'}</span>
-                </button>
+                {farm ? (
+                  <button
+                    type="button"
+                    onClick={openRecords}
+                    className="btn-primary min-w-0 flex-1 px-3 py-2.5 text-[13px] leading-tight lg:px-4"
+                  >
+                    <ClipboardList className="h-4 w-4 shrink-0" />
+                    <span>Calendar Records</span>
+                  </button>
+                ) : (
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold">{done} of {records.length} done</p>
+                    <p className="mt-0.5 text-xs text-ink-500">Vaccination progress for {pet.name}</p>
+                  </div>
+                )}
               </div>
 
               {!pet.birthDate && (
@@ -283,23 +290,25 @@ export default function Vaccination({
                 </div>
               )}
 
-              <div className="order-6 grid min-w-0 gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-lg font-bold">Records</h2>
-                  {records.length > 0 && (
-                    <span className="text-xs font-semibold text-ink-500">
-                      {records.length} {records.length === 1 ? 'entry' : 'entries'}
-                    </span>
+              {farm && (
+                <div className="order-6 grid min-w-0 gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-lg font-bold">Records</h2>
+                    {records.length > 0 && (
+                      <span className="text-xs font-semibold text-ink-500">
+                        {records.length} {records.length === 1 ? 'entry' : 'entries'}
+                      </span>
+                    )}
+                  </div>
+                  {records.length === 0 ? (
+                    <p className="rounded-2xl border border-dashed border-ink-200 bg-white px-4 py-4 text-sm text-ink-500">
+                      No records pinned yet. Select a date on the calendar to add one.
+                    </p>
+                  ) : (
+                    <CalendarRecordsList records={records} onEdit={openEdit} onDelete={deleteRecord} onMarkDone={markRecordDone} />
                   )}
                 </div>
-                {records.length === 0 ? (
-                  <p className="rounded-2xl border border-dashed border-ink-200 bg-white px-4 py-4 text-sm text-ink-500">
-                    No records pinned yet. Select a date on the calendar to add one.
-                  </p>
-                ) : (
-                  <CalendarRecordsList records={records} onEdit={openEdit} onDelete={deleteRecord} onMarkDone={markRecordDone} />
-                )}
-              </div>
+              )}
             </section>
           </div>
         </>
@@ -388,6 +397,7 @@ export default function Vaccination({
             key={pet.id}
             initial={pet}
             types={farm ? FARM_PET_TYPES : undefined}
+            variant={farm ? 'farm' : 'pet'}
             nameLabel={farm ? 'Animal name' : 'Pet name'}
             namePlaceholder={farm ? 'e.g. Lakshmi' : 'e.g. Bruno'}
             submitLabel={farm ? 'Save farm animal' : 'Save pet'}

@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { CalendarDays, Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Vaccine } from '../types'
+import { useAuth } from '../context/AuthContext'
+import { isFarmer } from '../lib/roles'
 import { daysUntil, formatDate, todayISO, vaccineStatus, type VaccineStatus } from '../lib/utils'
 
 type Pending = Exclude<VaccineStatus, 'done'>
@@ -18,6 +20,8 @@ const TONE: Record<Pending, { circle: string; liquid: string; chip: string; labe
 const RANK: Record<Pending, number> = { overdue: 3, soon: 2, upcoming: 1 }
 
 export default function VaccineCalendar({ vaccines, petName, onDateClick }: { vaccines: Vaccine[]; petName: string; onDateClick?: (date: string) => void }) {
+  const { user } = useAuth()
+  const farmer = isFarmer(user)
   const today = todayISO()
 
   const byDate = useMemo(() => {
@@ -63,12 +67,12 @@ export default function VaccineCalendar({ vaccines, petName, onDateClick }: { va
   return (
     <div className="card animate-fade-up overflow-hidden rounded-[2rem]">
       {/* Curved header */}
-      <div className="relative overflow-hidden bg-ink-900 px-4 pt-5 text-white sm:px-6 sm:pt-6">
+      <div className={`relative overflow-hidden px-4 pt-5 text-white sm:px-6 sm:pt-6 ${farmer ? 'bg-brand-700' : 'bg-ink-900'}`}>
         <span className="absolute -right-10 -top-12 h-40 w-40 rounded-full bg-brand-500/20" aria-hidden />
         <span className="absolute -left-8 top-10 h-24 w-24 rounded-full bg-white/5" aria-hidden />
         <div className="relative flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-400"><CalendarDays className="h-3.5 w-3.5" /> Vaccine calendar</p>
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-400"><CalendarDays className="h-3.5 w-3.5" /> {farmer ? 'Farm calendar' : 'Vaccine calendar'}</p>
             <h3 className="font-display text-xl font-extrabold sm:text-2xl">{monthLabel}</h3>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -79,7 +83,7 @@ export default function VaccineCalendar({ vaccines, petName, onDateClick }: { va
         </div>
         <p className="relative mt-3 pb-10 text-sm text-ink-300">{nextText}</p>
       </div>
-      <svg viewBox="0 0 400 44" preserveAspectRatio="none" className="-mt-px block h-9 w-full text-ink-900" aria-hidden>
+      <svg viewBox="0 0 400 44" preserveAspectRatio="none" className={`-mt-px block h-9 w-full ${farmer ? 'text-brand-700' : 'text-ink-900'}`} aria-hidden>
         <path d="M0 0H400V8C320 46 80 46 0 8Z" fill="currentColor" />
       </svg>
 
@@ -119,12 +123,12 @@ export default function VaccineCalendar({ vaccines, petName, onDateClick }: { va
                     'relative grid h-9 w-9 place-items-center rounded-full text-sm font-semibold transition active:scale-90',
                     worst ? TONE[worst].circle : allDone ? 'bg-leaf-100 text-leaf-600' : 'text-ink-800 hover:bg-ink-50',
                     isToday ? 'border-2 border-brand-500' : '',
-                    isSel ? 'ring-2 ring-ink-900 ring-offset-1' : '',
+                    isSel ? `ring-2 ring-offset-1 ${farmer ? 'ring-brand-600' : 'ring-ink-900'}` : '',
                   ].join(' ')}
                 >
                   {day}
                   {allDone && <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-leaf-500 text-white"><Check className="h-2.5 w-2.5" strokeWidth={3} /></span>}
-                  {list.length > 1 && <span className="absolute -right-1.5 -top-1.5 grid h-4 min-w-[1rem] place-items-center rounded-full bg-ink-900 px-1 text-[10px] font-bold text-white">{list.length}</span>}
+                  {list.length > 1 && <span className={`absolute -right-1.5 -top-1.5 grid h-4 min-w-[1rem] place-items-center rounded-full px-1 text-[10px] font-bold text-white ${farmer ? 'bg-brand-700' : 'bg-ink-900'}`}>{list.length}</span>}
                 </span>
                 {pinEmoji ? (
                   <span aria-hidden className="pointer-events-none text-base leading-none drop-shadow-sm">{pinEmoji}</span>

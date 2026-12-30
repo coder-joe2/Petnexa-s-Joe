@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
-import { AlertTriangle, Expand, Loader2, PawPrint, Send, Shrink, X } from 'lucide-react'
+import { AlertTriangle, Expand, Loader2, Send, Shrink, X } from 'lucide-react'
+import brandMark from '../assets/vetzora-mark.png'
 import { api, errorText } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 
@@ -163,8 +164,10 @@ export default function ChatWidget({ hidden = false }: { hidden?: boolean }) {
             : `fixed z-50 flex min-h-0 animate-fade-in flex-col overflow-hidden rounded-3xl border border-ink-100 bg-white shadow-2xl ${panelPosition}`}
         >
           <header className="flex items-center gap-3 border-b border-ink-100 bg-white px-4 py-3.5">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-500 text-white shadow-md shadow-brand-500/25">
-              <PawPrint className="h-5 w-5" />
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-500 p-1 shadow-md shadow-brand-500/25 ring-1 ring-black/10">
+              <span className="grid h-full w-full place-items-center rounded-lg bg-white p-1">
+                <img src={brandMark} alt="" className="h-full w-full object-contain" draggable={false} />
+              </span>
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate font-display text-base font-extrabold leading-tight">Vetzora Assistant</p>
@@ -196,8 +199,8 @@ export default function ChatWidget({ hidden = false }: { hidden?: boolean }) {
 
           <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto bg-ink-50/60 px-4 py-4" aria-live="polite">
             <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-500 text-white">
-                <PawPrint className="h-4 w-4" />
+              <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-brand-100 bg-white p-1 shadow-sm">
+                <img src={brandMark} alt="" className="h-full w-full object-contain" draggable={false} />
               </span>
               <p className="max-w-[85%] rounded-2xl rounded-tl-md border border-ink-100 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-ink-800 shadow-sm">
                 Hi! I&rsquo;m the Vetzora Assistant. Ask me anything about Vetzora&rsquo;s features, like the vaccination tracker, emergency QR tag, pet store, community, or AI analyzer.
@@ -229,8 +232,8 @@ export default function ChatWidget({ hidden = false }: { hidden?: boolean }) {
                 </div>
               ) : (
                 <div key={m.id} className="flex items-start gap-2.5">
-                  <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-500 text-white">
-                    <PawPrint className="h-4 w-4" />
+                  <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-brand-100 bg-white p-1 shadow-sm">
+                    <img src={brandMark} alt="" className="h-full w-full object-contain" draggable={false} />
                   </span>
                   <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-tl-md border border-ink-100 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-ink-800 shadow-sm">
                     {m.text}
@@ -241,8 +244,8 @@ export default function ChatWidget({ hidden = false }: { hidden?: boolean }) {
 
             {loading && (
               <div className="flex items-start gap-2.5">
-                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-500 text-white">
-                  <PawPrint className="h-4 w-4" />
+                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-brand-100 bg-white p-1 shadow-sm">
+                  <img src={brandMark} alt="" className="h-full w-full object-contain" draggable={false} />
                 </span>
                 <div className="flex items-center gap-2 rounded-2xl rounded-tl-md border border-ink-100 bg-white px-3.5 py-2.5 text-sm text-ink-500 shadow-sm">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-500" /> Thinking…
@@ -304,7 +307,13 @@ export default function ChatWidget({ hidden = false }: { hidden?: boolean }) {
         title={open ? 'Close chat' : 'Ask Vetzora'}
         className={`group fixed z-40 grid h-14 w-14 place-items-center rounded-2xl bg-brand-500 text-white shadow-xl shadow-brand-500/35 transition duration-200 hover:bg-brand-600 active:scale-95 ${buttonPosition}`}
       >
-        {open ? <X className="h-6 w-6" /> : <PawPrint className="h-6 w-6" />}
+        {open ? (
+          <X className="h-6 w-6" />
+        ) : (
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-white p-1.5 shadow-sm ring-1 ring-black/10">
+            <img src={brandMark} alt="" className="h-full w-full object-contain" draggable={false} />
+          </span>
+        )}
       </button>
     </>
   )

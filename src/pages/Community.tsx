@@ -23,8 +23,9 @@ const SECTIONS: { key: CommunityTab; label: string; icon: LucideIcon }[] = [
 
 export default function Community() {
   const { user } = useAuth()
+  const farmer = isFarmer(user)
   const [tab, setTab] = useState<CommunityTab>('feed')
-  const sections = isFarmer(user) ? SECTIONS.filter((section) => section.key !== 'alerts') : SECTIONS
+  const sections = farmer ? SECTIONS.filter((section) => section.key !== 'alerts') : SECTIONS
   const activeTab = sections.some((section) => section.key === tab) ? tab : 'feed'
 
   return (
@@ -40,7 +41,13 @@ export default function Community() {
             aria-controls={`community-panel-${key}`}
             onClick={() => setTab(key)}
             className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold transition min-[360px]:px-4 ${
-              activeTab === key ? 'bg-ink-900 text-white shadow' : 'bg-white text-ink-700 ring-1 ring-ink-100 hover:ring-ink-300'
+              activeTab === key
+                ? farmer
+                  ? 'bg-brand-600 text-white shadow shadow-brand-500/25'
+                  : 'bg-ink-900 text-white shadow'
+                : farmer
+                  ? 'bg-white text-ink-700 ring-1 ring-brand-100 hover:bg-brand-50 hover:text-brand-800 hover:ring-brand-300'
+                  : 'bg-white text-ink-700 ring-1 ring-ink-100 hover:ring-ink-300'
             }`}
           >
             <Icon className="h-4 w-4 shrink-0" />
@@ -118,7 +125,7 @@ function Feed() {
         return (
           <article key={p.id} style={{ animationDelay: `${Math.min(i, 5) * 60}ms` }} className="card animate-fade-up p-4 sm:p-5">
             <header className="flex items-start gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-ink-900 text-sm font-bold text-white">{initials(p.author)}</span>
+              <span className={`grid h-10 w-10 place-items-center rounded-full text-sm font-bold text-white ${farmer ? 'bg-brand-700' : 'bg-ink-900'}`}>{initials(p.author)}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{p.author}</p>
                 <p className="text-xs text-ink-500">{timeAgo(p.time)}</p>

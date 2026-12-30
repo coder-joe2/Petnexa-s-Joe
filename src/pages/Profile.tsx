@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { LayoutDashboard, LogOut, Shield, ShieldCheck, User, type LucideIcon } from 'lucide-react'
 import UserAvatar from '../components/UserAvatar'
 import { useAuth } from '../context/AuthContext'
+import { isFarmer } from '../lib/roles'
 import type { Route } from '../hooks/useRoute'
 import { AdminPanel } from './Admin'
 
@@ -97,6 +98,7 @@ export default function Profile({ onNavigate }: { onNavigate: (r: Route) => void
   }, [isAdmin, tab])
 
   if (!user) return null
+  const farmer = isFarmer(user)
   const sections = isAdmin ? [...TABS, ADMIN_TAB] : TABS
 
   const selectTab = (next: Tab) => {
@@ -146,7 +148,15 @@ export default function Profile({ onNavigate }: { onNavigate: (r: Route) => void
                 aria-current={tab === key ? 'page' : undefined}
                 className={`flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl py-2.5 font-semibold transition sm:gap-2 sm:text-sm lg:justify-start lg:gap-2.5 lg:px-3.5 ${
                   isAdmin ? 'px-1 text-[10px] min-[360px]:px-2 min-[360px]:text-[11px] min-[390px]:text-xs' : 'px-2 text-xs'
-                } ${tab === key ? 'bg-ink-900 text-white shadow-sm' : 'text-ink-700 hover:bg-ink-50'}`}
+                } ${
+                  tab === key
+                    ? farmer
+                      ? 'bg-brand-600 text-white shadow-sm shadow-brand-500/25'
+                      : 'bg-ink-900 text-white shadow-sm'
+                    : farmer
+                      ? 'text-ink-700 hover:bg-brand-50 hover:text-brand-800'
+                      : 'text-ink-700 hover:bg-ink-50'
+                }`}
               >
                 <Icon className="hidden h-4 w-4 shrink-0 sm:block" />
                 <span className="truncate">{label}</span>

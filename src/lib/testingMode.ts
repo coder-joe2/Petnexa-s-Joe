@@ -132,7 +132,7 @@ function getStore(): TestingStore {
 }
 
 function getPetFields(payload: Record<string, unknown>) {
-  const fields = ['name', 'type', 'breed', 'gender', 'birthDate', 'emergency', 'isLost'] as const
+  const fields = ['name', 'type', 'breed', 'gender', 'birthDate', 'photo', 'emergency', 'isLost'] as const
   const patch: Record<string, unknown> = {}
   for (const key of fields) {
     if (payload[key] !== undefined) patch[key] = clone(payload[key])

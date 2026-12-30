@@ -8,8 +8,8 @@ const MAX_STORED = 80
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 
-/** Same paw mark as the site favicon, usable as a browser notification icon. */
-export const NOTIFICATION_ICON = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23f97316'/%3E%3Ccircle cx='50' cy='64' r='16' fill='white'/%3E%3Ccircle cx='27' cy='46' r='8' fill='white'/%3E%3Ccircle cx='42' cy='30' r='8' fill='white'/%3E%3Ccircle cx='58' cy='30' r='8' fill='white'/%3E%3Ccircle cx='73' cy='46' r='8' fill='white'/%3E%3C/svg%3E`
+/** Vetzora app icon used for browser notifications. */
+export const NOTIFICATION_ICON = `${import.meta.env.BASE_URL}icons/icon-192.png`
 
 export type BrowserNotificationPermission = NotificationPermission | 'unsupported'
 

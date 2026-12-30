@@ -3,8 +3,36 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --brand-50: 255 247 237;
+    --brand-100: 255 237 213;
+    --brand-200: 254 215 170;
+    --brand-300: 253 186 116;
+    --brand-400: 251 146 60;
+    --brand-500: 249 115 22;
+    --brand-600: 234 88 12;
+    --brand-700: 194 65 12;
+    --brand-800: 154 52 18;
+    --brand-900: 124 45 18;
+  }
+
+  /* Farmer workspace: swap every brand accent to a cohesive leaf-green palette. */
+  .farmer-theme {
+    --brand-50: 240 250 244;
+    --brand-100: 217 242 230;
+    --brand-200: 183 230 207;
+    --brand-300: 139 215 178;
+    --brand-400: 76 195 141;
+    --brand-500: 31 169 113;
+    --brand-600: 22 138 91;
+    --brand-700: 18 111 74;
+    --brand-800: 15 89 61;
+    --brand-900: 12 71 50;
+  }
+
   html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
   body { @apply bg-ink-50 font-sans text-ink-900 antialiased; }
+  body.farmer-theme { background-color: #f2f9f5; }
   h1, h2, h3, h4 { @apply font-display tracking-tight; }
   ::selection { @apply bg-brand-500 text-white; }
   :focus-visible { @apply outline-none ring-2 ring-brand-500 ring-offset-2; }
@@ -24,6 +52,62 @@
   .label { @apply mb-1.5 block text-sm font-semibold text-ink-800; }
   .input { @apply w-full rounded-xl border border-ink-200 bg-white px-3.5 py-2.5 text-sm text-ink-900 placeholder:text-ink-300 transition focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15; }
   .chip { @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold; }
+}
+
+/* Farmer palette details for shared surfaces and controls. */
+body.farmer-theme .card {
+  border-color: rgb(var(--brand-100));
+  box-shadow: 0 1px 2px 0 rgb(18 111 74 / 0.06);
+}
+
+body.farmer-theme .btn-dark {
+  background-color: rgb(var(--brand-600));
+  box-shadow: 0 10px 15px -3px rgb(var(--brand-500) / 0.25), 0 4px 6px -4px rgb(var(--brand-500) / 0.2);
+}
+
+body.farmer-theme .btn-dark:hover {
+  background-color: rgb(var(--brand-700));
+}
+
+body.farmer-theme .btn-ghost {
+  border-color: rgb(var(--brand-200));
+  color: rgb(var(--brand-800));
+}
+
+body.farmer-theme .btn-ghost:hover {
+  border-color: rgb(var(--brand-300));
+  background-color: rgb(var(--brand-50));
+}
+
+body.farmer-theme .input {
+  border-color: rgb(var(--brand-200));
+}
+
+body.farmer-theme main .bg-ink-900,
+body.farmer-theme header .bg-ink-900,
+body.farmer-theme nav[aria-label="Mobile bottom navigation"] .bg-ink-900,
+body.farmer-theme [role="dialog"] .bg-ink-900 {
+  background-color: rgb(var(--brand-700));
+}
+
+body.farmer-theme main .bg-ink-900\/50 {
+  background-color: rgb(var(--brand-900) / 0.5);
+}
+
+body.farmer-theme main .hover\:bg-ink-50:hover {
+  background-color: rgb(var(--brand-50));
+}
+
+body.farmer-theme main .hover\:bg-ink-100:hover {
+  background-color: rgb(var(--brand-100));
+}
+
+body.farmer-theme main .hover\:bg-ink-800:hover {
+  background-color: rgb(var(--brand-800));
+}
+
+body.farmer-theme main .hover\:text-ink-900:hover {
+  color: rgb(var(--brand-800));
 }
 
 @media (max-width: 1023px) {

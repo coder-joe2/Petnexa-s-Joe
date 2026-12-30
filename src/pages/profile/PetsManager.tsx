@@ -8,6 +8,7 @@ import { usePets } from '../../context/PetContext'
 import { useToast } from '../../context/ToastContext'
 import type { Pet, PetType } from '../../types'
 import { FARM_PET_TYPES } from '../../data'
+import { speciesEmoji } from '../../lib/petSpecies'
 import { petAge } from '../../lib/utils'
 
 const FARM_FOLDER_LABELS: Record<PetType, string> = {
@@ -26,20 +27,6 @@ const FARM_FOLDER_LABELS: Record<PetType, string> = {
   Duck: 'Ducks',
   Quail: 'Quails',
   Turkey: 'Turkeys',
-}
-
-const FARM_TYPE_EMOJI: Partial<Record<PetType, string>> = {
-  Cow: '🐄',
-  'Bull / Ox': '🐂',
-  Buffalo: '🐃',
-  Goat: '🐐',
-  Sheep: '🐑',
-  Pig: '🐖',
-  'Chicken / Poultry': '🐔',
-  Duck: '🦆',
-  Quail: '🐦',
-  Turkey: '🦃',
-  Rabbit: '🐇',
 }
 
 export default function PetsManager({ variant = 'pet' }: { variant?: 'pet' | 'farm' }) {
@@ -64,7 +51,7 @@ export default function PetsManager({ variant = 'pet' }: { variant?: 'pet' | 'fa
       .map((type) => ({
         type,
         label: FARM_FOLDER_LABELS[type] ?? type,
-        emoji: FARM_TYPE_EMOJI[type] ?? '🐾',
+        emoji: speciesEmoji(type),
         animals: pets.filter((p) => p.type === type),
       }))
       .filter((folder) => folder.animals.length > 0)
@@ -72,7 +59,7 @@ export default function PetsManager({ variant = 'pet' }: { variant?: 'pet' | 'fa
 
   const renderAnimal = (p: Pet) => (
     <li key={p.id} className="card flex items-center gap-4 p-4">
-      <PetAvatar type={p.type} size="lg" />
+      <PetAvatar type={p.type} image={p.photo || undefined} alt={p.name} size="lg" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-lg font-bold">{p.name}</p>
         <p className="truncate text-sm text-ink-500">{[p.breed || p.type, p.gender].join(' · ')}</p>
@@ -108,7 +95,7 @@ export default function PetsManager({ variant = 'pet' }: { variant?: 'pet' | 'fa
               <section
                 key={folder.type}
                 className={`animate-fade-up overflow-hidden rounded-3xl border bg-white transition ${
-                  open ? 'border-brand-300 shadow-lg shadow-brand-500/10' : 'border-ink-100 shadow-sm'
+                  open ? 'border-brand-300 shadow-lg shadow-brand-500/10' : 'border-brand-100 shadow-sm'
                 }`}
               >
                 <button
@@ -141,7 +128,7 @@ export default function PetsManager({ variant = 'pet' }: { variant?: 'pet' | 'fa
                 {open && (
                   <div
                     id={`farm-folder-${folder.type.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`}
-                    className="animate-slide-down border-t border-ink-100 bg-ink-50/50 p-3 sm:p-4"
+                    className="animate-slide-down border-t border-brand-100 bg-brand-50/40 p-3 sm:p-4"
                   >
                     <ul className="grid gap-3 sm:grid-cols-2">
                       {folder.animals.map(renderAnimal)}
@@ -163,6 +150,7 @@ export default function PetsManager({ variant = 'pet' }: { variant?: 'pet' | 'fa
           <PetForm
             initial={editing === 'new' ? undefined : editing}
             types={types}
+            variant={farm ? 'farm' : 'pet'}
             nameLabel={farm ? 'Animal name' : 'Pet name'}
             namePlaceholder={farm ? 'e.g. Lakshmi' : 'e.g. Bruno'}
             submitLabel={farm ? 'Add farm animal' : 'Add pet'}

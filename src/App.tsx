@@ -9,7 +9,7 @@ import { PetProvider } from './context/PetContext'
 import { NotificationProvider } from './context/NotificationContext'
 import { CartProvider } from './context/CartContext'
 import { useRoute, type Route } from './hooks/useRoute'
-import { canAccessRoute, homeRouteFor } from './lib/roles'
+import { canAccessRoute, homeRouteFor, isFarmer } from './lib/roles'
 import Auth from './pages/Auth'
 import Home from './pages/Home'
 import Features from './pages/Features'
@@ -33,7 +33,14 @@ function Shell() {
   const { route, go, replace } = useRoute()
   const { user } = useAuth()
   const homeRoute = homeRouteFor(user)
+  const farmer = isFarmer(user)
   const isEntryRoute = route === 'home' || route === 'login' || route === 'register'
+
+  // Also mark <body> so portalled dialogs and the fixed chat widget inherit the Farmer theme.
+  useEffect(() => {
+    document.body.classList.toggle('farmer-theme', farmer)
+    return () => { document.body.classList.remove('farmer-theme') }
+  }, [farmer])
   // Entry views open the role's home page; any route outside the account's
   // workspace is redirected to that same role home, so roles stay isolated.
   const shellRoute: Route = isEntryRoute || !canAccessRoute(user, route) ? homeRoute : route
@@ -64,7 +71,7 @@ function Shell() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className={`flex min-h-screen flex-col ${farmer ? 'farmer-theme' : ''}`}>
       <Navbar route={shellRoute} onNavigate={go} />
       <main key={shellRoute} className="flex-1 animate-fade-in pb-[calc(10rem_+_env(safe-area-inset-bottom))] lg:pb-24">{pages[shellRoute]}</main>
       <Footer reserveChatSpace />

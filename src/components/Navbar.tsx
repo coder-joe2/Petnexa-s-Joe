@@ -12,7 +12,7 @@ import type { Route } from '../hooks/useRoute'
 
 export const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
   { route: 'home', label: 'Home', icon: Home },
-  { route: 'vaccination', label: 'Vaccines', icon: Syringe },
+  { route: 'vaccination', label: 'Calendar', icon: CalendarDays },
   { route: 'emergency', label: 'Emergency QR', icon: QrCode },
   { route: 'community', label: 'Community', icon: Users },
   { route: 'store', label: 'Store', icon: ShoppingBag },
@@ -156,7 +156,7 @@ function AuthedNavbar({ route, onNavigate }: Props) {
   const isAdmin = user.role === 'admin' || user.role === 'owner'
 
   return (
-    <header className="sticky top-0 z-40 border-b border-ink-100 bg-white/85 backdrop-blur-lg">
+    <header className={`sticky top-0 z-40 border-b bg-white/85 backdrop-blur-lg ${farmer ? 'border-brand-100' : 'border-ink-100'}`}>
       <div className="container-x flex h-16 items-center justify-between gap-4">
         <button onClick={() => onNavigate(homeRoute)} aria-label="Vetzora home">
           <Logo />
@@ -171,7 +171,13 @@ function AuthedNavbar({ route, onNavigate }: Props) {
                 onClick={() => onNavigate(r)}
                 aria-current={active ? 'page' : undefined}
                 className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
-                  active ? 'bg-ink-900 text-white' : 'text-ink-700 hover:bg-ink-50'
+                  active
+                    ? farmer
+                      ? 'bg-brand-600 text-white shadow-sm shadow-brand-500/25'
+                      : 'bg-ink-900 text-white'
+                    : farmer
+                      ? 'text-ink-700 hover:bg-brand-50 hover:text-brand-700'
+                      : 'text-ink-700 hover:bg-ink-50'
                 }`}
               >
                 <Icon className="h-4 w-4" />
