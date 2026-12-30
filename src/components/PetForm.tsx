@@ -4,6 +4,7 @@ import { PET_TYPES } from '../data'
 import type { Pet, PetType } from '../types'
 import { todayISO } from '../lib/utils'
 import { useVaccineRules } from '../hooks/useVaccineRules'
+import { vaccinePreview } from '../lib/schedule'
 
 type PetInput = Omit<Pet, 'id' | 'emergency'>
 
@@ -40,6 +41,8 @@ export default function PetForm({
 
   const set = <K extends keyof PetInput>(key: K, value: PetInput[K]) => setForm((f) => ({ ...f, [key]: value }))
 
+  const preview = vaccinePreview(form.type, form.breed, rules)
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!form.name.trim()) return setError('Enter your pet\u2019s name.')
@@ -70,6 +73,17 @@ export default function PetForm({
           {breeds.map((b) => <option key={b} value={b} />)}
         </datalist>
       </Field>
+      {preview.length > 0 && (
+        <div className="rounded-2xl bg-brand-50 p-3 text-sm">
+          <p className="font-semibold text-brand-700">Suggested vaccines</p>
+          <ul className="mt-1 grid gap-1 text-ink-700">
+            {preview.map((v) => (
+              <li key={v.name} className="break-words">{v.name} · from {v.weeks} weeks{v.optional ? ' (optional)' : ''}</li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-ink-500">After saving, open the Vaccines page to add them. Please confirm with your vet.</p>
+        </div>
+      )}
       <Field label="Date of birth" hint="Optional. Used to show your pet's age.">
         <input type="date" className="input" max={todayISO()} value={form.birthDate} onChange={(e) => set('birthDate', e.target.value)} />
       </Field>

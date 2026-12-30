@@ -156,3 +156,15 @@ src/
   components/VersionUpdater.tsx    checks version.json and auto-reloads stale tabs
   pages/                    Auth, Home, Vaccination, EmergencyQR, PublicPet, Community, Store, AIAnalyzer, Profile
 ```
+
+## Vaccine schedule (CSV)
+
+1. Make a Google Sheet with this first row: `pet_type,breed,vaccine_name,age_weeks,repeat_months,notes`
+   (sample: `public/vaccine-schedule-template.csv`).
+2. `pet_type`: Dog, Cat, Cow, Goat, ... exactly as in the website. `breed`: a breed name, or `All`.
+3. One row per early dose (`age_weeks`). `repeat_months` = booster gap (`0` = no booster). Write "Optional" in `notes` for optional vaccines.
+4. File > Download > Comma Separated Values (.csv).
+5. Upload in the website: Admin > Schedule. (Or, inside `server`: `npm run import:vaccines -- path/to/file.csv`.)
+
+Each upload replaces the whole schedule. Breed rows replace the `All` rows of the same vaccine for that breed.
+Dogs and cats with no uploaded rows use the built-in general list. Rabbit and bird rows are in the sample; most pet birds have no routine vaccine. Verify the data with a vet.

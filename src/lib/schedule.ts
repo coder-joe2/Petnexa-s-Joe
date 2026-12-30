@@ -90,6 +90,10 @@ function plansFor(pet: Pet, rules: VaccineRule[]): Plan[] {
   })
 }
 
+/** Vaccine names and starting age for a pet type and breed. Needs no date of birth. */
+export const vaccinePreview = (type: PetType, breed: string, rules: VaccineRule[]) =>
+  plansFor({ type, breed } as Pet, rules).map((p) => ({ name: p.name, weeks: p.weeks[0], optional: !!p.optional }))
+
 export const hasSchedule = (pet: Pet, rules: VaccineRule[]) => plansFor(pet, rules).length > 0
 
 export interface Suggestion {
