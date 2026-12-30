@@ -1,0 +1,18 @@
+pet_type,breed,vaccine_name,age_weeks,repeat_months,notes
+Dog,All,DHPP (Distemper and Parvo),6,36,First dose
+Dog,All,DHPP (Distemper and Parvo),9,36,
+Dog,All,DHPP (Distemper and Parvo),12,36,
+Dog,All,DHPP (Distemper and Parvo),16,36,
+Dog,All,DHPP (Distemper and Parvo),26,36,Booster after this as per repeat_months
+Dog,All,Rabies,12,12,
+Dog,All,Leptospirosis,8,12,
+Dog,All,Leptospirosis,12,12,
+Cat,All,FVRCP (Feline triple),8,36,First dose
+Cat,All,FVRCP (Feline triple),12,36,
+Cat,All,FVRCP (Feline triple),16,36,
+Cat,All,FVRCP (Feline triple),26,36,
+Cat,All,Rabies,12,12,
+Cat,All,FeLV,8,12,Optional - ask your vet
+Cat,All,FeLV,12,12,Optional - ask your vet
+Rabbit,All,RHD (Rabbit haemorrhagic disease),5,12,Optional - check vaccine availability with your vet
+Bird,All,Vet health check (not a vaccine),0,12,No routine vaccine for most pet birds

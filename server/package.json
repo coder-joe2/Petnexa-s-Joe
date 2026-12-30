@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "test:email": "node scripts/testEmail.js"
+    "test:email": "node scripts/testEmail.js",
+    "import:vaccines": "node scripts/importVaccines.js"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",

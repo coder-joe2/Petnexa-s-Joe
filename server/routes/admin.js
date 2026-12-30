@@ -5,6 +5,7 @@ import { requireAdmin, requireAuth, requireOwner } from '../middleware.js'
 import { accountTypeOf, roleOf } from '../roles.js'
 import { validatePassword } from '../passwordRules.js'
 import { toClient } from '../serialize.js'
+import { readVaccineCsv, replaceSchedule } from '../vaccineCsv.js'
 
 const r = Router()
 r.use(requireAuth, requireAdmin)
@@ -121,6 +122,13 @@ r.patch('/vaccines/:id', async (req, res) => {
   const v = await Vaccine.findByIdAndUpdate(req.params.id, update)
   if (!v) return res.status(404).json({ error: 'Vaccine not found.' })
   res.json({ ok: true })
+})
+
+// ---- Vaccine schedule (CSV from Google Sheets) ----
+r.post('/vaccine-rules', async (req, res) => {
+  const { rules, errors } = readVaccineCsv(req.body?.csv)
+  if (errors.length) return res.status(400).json({ error: `Nothing was saved. ${errors.slice(0, 5).join(' | ')}` })
+  res.json({ count: await replaceSchedule(rules) })
 })
 
 // ---- Store products ----

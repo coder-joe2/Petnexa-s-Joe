@@ -90,6 +90,18 @@ vaccineSchema.index({ ownerId: 1, petId: 1 })
 
 export const Vaccine = model('Vaccine', vaccineSchema)
 
+// One row of the vaccine schedule CSV. An empty breed means the row applies to all breeds.
+const vaccineRuleSchema = new Schema({
+  petType: { type: String, required: true },
+  breed: { type: String, default: '' },
+  vaccine: { type: String, required: true },
+  ageWeeks: { type: Number, required: true },
+  repeatMonths: { type: Number, default: 0 },
+  notes: { type: String, default: '' },
+}, opts)
+
+export const VaccineRule = model('VaccineRule', vaccineRuleSchema)
+
 const commentSchema = new Schema({ author: String, text: String }, { toJSON: json })
 
 const postSchema = new Schema({

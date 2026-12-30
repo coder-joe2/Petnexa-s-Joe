@@ -3,6 +3,7 @@ import Field from './Field'
 import { PET_TYPES } from '../data'
 import type { Pet, PetType } from '../types'
 import { todayISO } from '../lib/utils'
+import { useVaccineRules } from '../hooks/useVaccineRules'
 
 type PetInput = Omit<Pet, 'id' | 'emergency'>
 
@@ -33,6 +34,9 @@ export default function PetForm({
     birthDate: initial?.birthDate ?? '',
   })
   const [error, setError] = useState('')
+  const { rules } = useVaccineRules()
+  // Breeds listed in the uploaded schedule are offered as choices; any other breed can still be typed.
+  const breeds = [...new Set(rules.filter((r) => r.petType === form.type && r.breed).map((r) => r.breed))].sort()
 
   const set = <K extends keyof PetInput>(key: K, value: PetInput[K]) => setForm((f) => ({ ...f, [key]: value }))
 
@@ -61,7 +65,10 @@ export default function PetForm({
         </Field>
       </div>
       <Field label="Breed" hint="Optional">
-        <input className="input" value={form.breed} onChange={(e) => set('breed', e.target.value)} placeholder="e.g. Labrador" />
+        <input className="input" list="breed-options" value={form.breed} onChange={(e) => set('breed', e.target.value)} placeholder={breeds.length ? 'Choose or type a breed' : 'e.g. Labrador'} />
+        <datalist id="breed-options">
+          {breeds.map((b) => <option key={b} value={b} />)}
+        </datalist>
       </Field>
       <Field label="Date of birth" hint="Optional. Used to show your pet's age.">
         <input type="date" className="input" max={todayISO()} value={form.birthDate} onChange={(e) => set('birthDate', e.target.value)} />

@@ -149,7 +149,7 @@ export default function VaccineCalendar({ vaccines, petName, onDateClick }: { va
           {selectedList.length === 0 ? (
             <p className="mt-1 text-sm text-ink-500">No entries on this day.</p>
           ) : (
-            <ul className="mt-2 grid gap-2">
+            <ul className="mt-2 grid grid-cols-1 gap-2">
               {selectedList.map((v) => {
                 const s = vaccineStatus(v)
                 return (
@@ -157,7 +157,7 @@ export default function VaccineCalendar({ vaccines, petName, onDateClick }: { va
                     <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${v.emoji ? 'bg-white text-lg leading-none shadow-sm' : s === 'done' ? 'bg-leaf-100 text-leaf-600' : TONE[s].circle}`}>
                       {v.emoji ? <span aria-hidden>{v.emoji}</span> : s === 'done' ? <Check className="h-4 w-4" /> : <CalendarDays className="h-4 w-4" />}
                     </span>
-                    <span className="min-w-0 flex-1 truncate font-semibold">{v.name}</span>
+                    <span className="min-w-0 flex-1 break-words font-semibold">{v.name}</span>
                     <span className={`chip ${s === 'done' ? 'bg-leaf-100 text-leaf-600' : TONE[s].chip}`}>{s === 'done' ? 'Done' : TONE[s].label}</span>
                   </li>
                 )

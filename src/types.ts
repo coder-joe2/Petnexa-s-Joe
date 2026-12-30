@@ -128,6 +128,17 @@ export interface Vaccine {
   reminderTime?: string
 }
 
+/** One row of the vaccine schedule uploaded as CSV. An empty breed means all breeds. */
+export interface VaccineRule {
+  id: string
+  petType: PetType
+  breed: string
+  vaccine: string
+  ageWeeks: number
+  repeatMonths: number
+  notes: string
+}
+
 export interface PostComment {
   id: string
   author: string

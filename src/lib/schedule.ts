@@ -1,7 +1,10 @@
-import type { Pet, PetType, Vaccine } from '../types'
+import type { Pet, PetType, Vaccine, VaccineRule } from '../types'
 import { todayISO } from './utils'
 
 /**
+ * The schedule comes from the CSV uploaded to the database (see Admin > Schedule).
+ * The list below is only used for dogs and cats that have no uploaded rows.
+ *
  * General starting schedule for dogs and cats (core list follows WSAVA 2024; booster gaps may differ by vet).
  * It is only a suggestion: the app always asks the owner to confirm with a vet.
  */
@@ -9,21 +12,22 @@ interface Plan {
   name: string
   match: string // used to find the same vaccine in saved records
   weeks: number[] // age (in weeks) for the early doses
-  repeatWeeks: number // gap between boosters after the early doses
+  repeatMonths: number // gap between boosters after the early doses, 0 = no booster
+  notes?: string
   adultDoses?: number // doses needed when starting late
   optional?: boolean
 }
 
 const PLANS: Partial<Record<PetType, Plan[]>> = {
   Dog: [
-    { name: 'DHPP (Distemper, Parvo)', match: 'dhpp', weeks: [6, 9, 12, 16, 26], repeatWeeks: 156 },
-    { name: 'Rabies', match: 'rabies', weeks: [12], repeatWeeks: 52 },
-    { name: 'Leptospirosis', match: 'lepto', weeks: [8, 12], repeatWeeks: 52, adultDoses: 2 },
+    { name: 'DHPP (Distemper, Parvo)', match: 'dhpp', weeks: [6, 9, 12, 16, 26], repeatMonths: 36 },
+    { name: 'Rabies', match: 'rabies', weeks: [12], repeatMonths: 12 },
+    { name: 'Leptospirosis', match: 'lepto', weeks: [8, 12], repeatMonths: 12, adultDoses: 2 },
   ],
   Cat: [
-    { name: 'FVRCP (Feline triple)', match: 'fvrcp', weeks: [8, 12, 16, 26], repeatWeeks: 156 },
-    { name: 'Rabies', match: 'rabies', weeks: [12], repeatWeeks: 52 },
-    { name: 'FeLV', match: 'felv', weeks: [8, 12], repeatWeeks: 52, adultDoses: 2, optional: true },
+    { name: 'FVRCP (Feline triple)', match: 'fvrcp', weeks: [8, 12, 16, 26], repeatMonths: 36 },
+    { name: 'Rabies', match: 'rabies', weeks: [12], repeatMonths: 12 },
+    { name: 'FeLV', match: 'felv', weeks: [8, 12], repeatMonths: 12, adultDoses: 2, optional: true },
   ],
 }
 
@@ -46,28 +50,73 @@ const parse = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number)
   return Date.UTC(y, m - 1, d)
 }
-const addWeeks = (iso: string, weeks: number) => new Date(parse(iso) + weeks * 7 * DAY).toISOString().slice(0, 10)
+const toISO = (time: number) => new Date(time).toISOString().slice(0, 10)
+const addWeeks = (iso: string, weeks: number) => toISO(parse(iso) + weeks * 7 * DAY)
+const addMonths = (iso: string, months: number) => {
+  const [y, m, d] = iso.split('-').map(Number)
+  // 31 Jan + 1 month stays in February instead of jumping to March.
+  const lastDay = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate()
+  return toISO(Date.UTC(y, m - 1 + months, Math.min(d, lastDay)))
+}
 const later = (a: string, b: string) => (a > b ? a : b)
+
+const clean = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ')
+/** "DHPP (Distemper)" also matches a record typed as just "DHPP". */
+const matchKey = (vaccine: string) => clean(vaccine.replace(/\(.*?\)/g, '')) || clean(vaccine)
+
+/** Turns the uploaded rows for this pet into one plan per vaccine. Breed rows replace "All" rows. */
+function plansFor(pet: Pet, rules: VaccineRule[]): Plan[] {
+  const breed = clean(pet.breed)
+  const groups = new Map<string, VaccineRule[]>()
+  for (const rule of rules) {
+    if (rule.petType !== pet.type || (rule.breed && clean(rule.breed) !== breed)) continue
+    const key = clean(rule.vaccine)
+    groups.set(key, [...(groups.get(key) ?? []), rule])
+  }
+  if (groups.size === 0) return PLANS[pet.type] ?? []
+
+  return [...groups.values()].map((rows) => {
+    const specific = rows.filter((r) => r.breed)
+    const use = (specific.length ? specific : rows).sort((a, b) => a.ageWeeks - b.ageWeeks)
+    const notes = use.map((r) => r.notes).filter(Boolean)[0] ?? ''
+    return {
+      name: use[0].vaccine,
+      match: matchKey(use[0].vaccine),
+      weeks: use.map((r) => r.ageWeeks),
+      repeatMonths: use[use.length - 1].repeatMonths,
+      notes,
+      optional: /optional/i.test(notes),
+    }
+  })
+}
+
+export const hasSchedule = (pet: Pet, rules: VaccineRule[]) => plansFor(pet, rules).length > 0
 
 export interface Suggestion {
   name: string
   dueDate: string
   optional: boolean
+  notes: string
   /** true when a pending record for this vaccine is already saved */
   tracked: boolean
   reason: string
 }
 
-export function suggestVaccines(pet: Pet, records: Vaccine[]): Suggestion[] {
+const repeatText = (months: number) => {
+  if (months % 12 === 0) return months === 12 ? 'year' : `${months / 12} years`
+  return months === 1 ? 'month' : `${months} months`
+}
+
+export function suggestVaccines(pet: Pet, records: Vaccine[], rules: VaccineRule[] = []): Suggestion[] {
   const today = todayISO()
   const dob = pet.birthDate
 
-  return (PLANS[pet.type] ?? []).flatMap((plan): Suggestion[] => {
-    const same = records.filter((r) => r.name.toLowerCase().includes(plan.match))
-    const base = { name: plan.name, optional: !!plan.optional }
+  return plansFor(pet, rules).flatMap((plan): Suggestion[] => {
+    const same = records.filter((r) => clean(r.name).includes(plan.match))
+    const base = { name: plan.name, optional: !!plan.optional, notes: plan.notes ?? '' }
 
     const pending = same.filter((r) => !r.givenDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0]
-    if (pending) return [{ ...base, dueDate: pending.dueDate, tracked: true, reason: 'Already in your tracker' }]
+    if (pending) return [{ ...base, dueDate: pending.dueDate, tracked: true, reason: 'Already added' }]
 
     const given = same.map((r) => r.givenDate).filter((d): d is string => !!d).sort()
     const last = given[given.length - 1]
@@ -91,7 +140,7 @@ export function suggestVaccines(pet: Pet, records: Vaccine[]): Suggestion[] {
       return [{ ...base, dueDate: addWeeks(last, 3), tracked: false, reason: 'Second dose' }]
     }
 
-    const years = Math.round(plan.repeatWeeks / 52)
-    return [{ ...base, dueDate: addWeeks(last, plan.repeatWeeks), tracked: false, reason: `Booster every ${years === 1 ? 'year' : `${years} years`}` }]
+    if (!plan.repeatMonths) return []
+    return [{ ...base, dueDate: addMonths(last, plan.repeatMonths), tracked: false, reason: `Booster every ${repeatText(plan.repeatMonths)}` }]
   })
 }

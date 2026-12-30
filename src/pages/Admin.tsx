@@ -3,9 +3,9 @@ import { ChevronDown, Filter } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { api, errorText } from '../lib/api'
-import type { LitterAlert, Post, Product } from '../types'
+import type { LitterAlert, Post, Product, VaccineRule } from '../types'
 
-const TABS = ['Dashboard', 'Users', 'Pets', 'Vaccines', 'Store', 'Community'] as const
+const TABS = ['Dashboard', 'Users', 'Pets', 'Vaccines', 'Schedule', 'Store', 'Community'] as const
 type Tab = (typeof TABS)[number]
 
 /** Runs one admin action, shows errors, and reloads the list. Returns true when it worked. */
@@ -221,6 +221,53 @@ function Vaccines() {
   )
 }
 
+function Schedule() {
+  const toast = useToast()
+  const { data, error, run } = useAdminData<VaccineRule[]>('/vaccine-rules')
+  const [file, setFile] = useState<File | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const upload = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const formElement = e.currentTarget
+    if (!file || !window.confirm('This replaces the whole vaccine schedule with the rows in this file. Continue?')) return
+    setBusy(true)
+    try {
+      const csv = await file.text()
+      if (await run('/admin/vaccine-rules', 'POST', { csv })) {
+        setFile(null)
+        formElement.reset()
+      }
+    } catch {
+      toast('Could not read the file.', 'error')
+    }
+    setBusy(false)
+  }
+
+  return (
+    <div className="space-y-4">
+      <form onSubmit={upload} className="card grid gap-3 p-5">
+        <p className="text-sm text-ink-700">
+          In Google Sheets choose File &gt; Download &gt; Comma Separated Values (.csv), then upload it here.{' '}
+          <a className="font-semibold text-brand-700 underline" href={`${import.meta.env.BASE_URL}vaccine-schedule-template.csv`} download>Download sample CSV</a>
+        </p>
+        <input className="input min-w-0" type="file" accept=".csv,text/csv" aria-label="Vaccine schedule CSV" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <button className="btn-primary sm:w-48" disabled={!file || busy}>{busy ? 'Uploading…' : 'Upload CSV'}</button>
+      </form>
+      <Status data={data} error={error} />
+      {data && (
+        <Table
+          head={['Pet', 'Breed', 'Vaccine', 'Age (weeks)', 'Repeat (months)', 'Notes']}
+          rows={data.map((r) => ({
+            key: r.id,
+            cells: [r.petType, r.breed || 'All', r.vaccine, r.ageWeeks, r.repeatMonths || '-', r.notes || '-'],
+          }))}
+        />
+      )}
+    </div>
+  )
+}
+
 const emptyProduct = { name: '', category: 'Food', price: '', blurb: '', imageUrl: '', affiliateUrl: '' }
 
 function StoreAdmin() {
@@ -321,7 +368,7 @@ export function AdminPanel() {
   const isAdmin = user?.role === 'admin' || user?.role === 'owner'
   if (!isAdmin) return null
   const views: Record<Tab, JSX.Element> = {
-    Dashboard: <Dashboard />, Users: <Users />, Pets: <Pets />, Vaccines: <Vaccines />, Store: <StoreAdmin />, Community: <Community />,
+    Dashboard: <Dashboard />, Users: <Users />, Pets: <Pets />, Vaccines: <Vaccines />, Schedule: <Schedule />, Store: <StoreAdmin />, Community: <Community />,
   }
   return (
     <div>
