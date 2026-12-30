@@ -48,11 +48,20 @@ const inputNum = (value: string) => {
   return Number.isFinite(n) ? n : undefined
 }
 
+const nowTime = () => {
+  const now = new Date()
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+}
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+
+type EntryPatch = Parameters<ReturnType<typeof useFarmActivities>['updateEntry']>[2]
+
 export default function ActivityTracker() {
   const { user } = useAuth()
   const toast = useToast()
   const userId = user?.id ?? ''
-  const { activities, addActivity, renameActivity, deleteActivity, addEntry, removeEntry } = useFarmActivities(userId)
+  const { activities, addActivity, renameActivity, deleteActivity, addEntry, updateEntry, removeEntry } = useFarmActivities(userId)
   const [addOpen, setAddOpen] = useState(false)
   const [newType, setNewType] = useState<FarmAnimalType | ''>('')
   const [deleting, setDeleting] = useState<FarmActivity | null>(null)
@@ -105,6 +114,7 @@ export default function ActivityTracker() {
               onRename={renameActivity}
               onDelete={() => setDeleting(activity)}
               onAddEntry={addEntry}
+              onUpdateEntry={updateEntry}
               onRemoveEntry={removeEntry}
             />
           ))
@@ -183,14 +193,16 @@ interface ActivityCardProps {
   onRename: (id: string, name: string) => void
   onDelete: () => void
   onAddEntry: (activityId: string, entry: Parameters<ReturnType<typeof useFarmActivities>['addEntry']>[1]) => FarmActivityEntry
+  onUpdateEntry: (activityId: string, entryId: string, patch: EntryPatch) => void
   onRemoveEntry: (activityId: string, entryId: string) => void
 }
 
-function ActivityCard({ activity, userId, onRename, onDelete, onAddEntry, onRemoveEntry }: ActivityCardProps) {
+function ActivityCard({ activity, userId, onRename, onDelete, onAddEntry, onUpdateEntry, onRemoveEntry }: ActivityCardProps) {
   const toast = useToast()
   const option = findAnimalOption(activity.animalType)
   const [open, setOpen] = useState(false)
   const [recordOpen, setRecordOpen] = useState(false)
+  const [editingEntry, setEditingEntry] = useState<FarmActivityEntry | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [renameValue, setRenameValue] = useState(activity.name)
   const [renameError, setRenameError] = useState('')
@@ -226,6 +238,24 @@ function ActivityCard({ activity, userId, onRename, onDelete, onAddEntry, onRemo
   }
 
   const onAdd = (input: Parameters<ActivityCardProps['onAddEntry']>[1]) => onAddEntry(activity.id, input)
+  const openAddRecord = () => {
+    setEditingEntry(null)
+    setRecordOpen(true)
+  }
+  const openEditRecord = (entry: FarmActivityEntry) => {
+    setEditingEntry(entry)
+    setRecordOpen(true)
+  }
+  const closeRecordModal = () => {
+    setRecordOpen(false)
+    setEditingEntry(null)
+  }
+  const recordAction = editingEntry ? 'Edit' : 'Add'
+  const recordTitle = option.kind === 'milk'
+    ? `${recordAction} milk record · ${activity.name}`
+    : option.kind === 'egg'
+      ? `${recordAction} egg record · ${activity.name}`
+      : `${recordAction} livestock record · ${activity.name}`
 
   return (
     <section
@@ -312,7 +342,7 @@ function ActivityCard({ activity, userId, onRename, onDelete, onAddEntry, onRemo
                 </p>
               )}
             </div>
-            <button type="button" className="btn-primary px-4 py-2" onClick={() => setRecordOpen(true)}>
+            <button type="button" className="btn-primary px-4 py-2" onClick={openAddRecord}>
               <Plus className="h-4 w-4" /> Add Record
             </button>
           </div>
@@ -327,6 +357,8 @@ function ActivityCard({ activity, userId, onRename, onDelete, onAddEntry, onRemo
                   key={entry.id}
                   entry={entry}
                   kind={option.kind}
+                  activityName={activity.name}
+                  onEdit={() => openEditRecord(entry)}
                   onDelete={() => {
                     onRemoveEntry(activity.id, entry.id)
                     toast('Entry removed')
@@ -340,31 +372,60 @@ function ActivityCard({ activity, userId, onRename, onDelete, onAddEntry, onRemo
 
       <Modal
         open={recordOpen}
-        onClose={() => setRecordOpen(false)}
-        title={option.kind === 'milk' ? `Add milk record · ${activity.name}` : option.kind === 'egg' ? `Add egg record · ${activity.name}` : `Add livestock record · ${activity.name}`}
+        onClose={closeRecordModal}
+        title={recordTitle}
       >
         {recordOpen && option.kind === 'milk' && (
-          <MilkForm userId={userId} onAdd={onAdd} onSaved={() => setRecordOpen(false)} />
+          <MilkForm
+            key={editingEntry?.id ?? 'new'}
+            userId={userId}
+            activityName={activity.name}
+            entry={editingEntry}
+            onAdd={onAdd}
+            onUpdate={(patch) => { if (editingEntry) onUpdateEntry(activity.id, editingEntry.id, patch) }}
+            onSaved={closeRecordModal}
+          />
         )}
         {recordOpen && option.kind === 'egg' && (
-          <EggForm userId={userId} onAdd={onAdd} onSaved={() => setRecordOpen(false)} />
+          <EggForm
+            key={editingEntry?.id ?? 'new'}
+            userId={userId}
+            entry={editingEntry}
+            onAdd={onAdd}
+            onUpdate={(patch) => { if (editingEntry) onUpdateEntry(activity.id, editingEntry.id, patch) }}
+            onSaved={closeRecordModal}
+          />
         )}
         {recordOpen && option.kind === 'livestock' && (
-          <LivestockForm onAdd={onAdd} onSaved={() => setRecordOpen(false)} />
+          <LivestockForm
+            key={editingEntry?.id ?? 'new'}
+            entry={editingEntry}
+            onAdd={onAdd}
+            onUpdate={(patch) => { if (editingEntry) onUpdateEntry(activity.id, editingEntry.id, patch) }}
+            onSaved={closeRecordModal}
+          />
         )}
       </Modal>
     </section>
   )
 }
 
-function EntryRow({ entry, kind, onDelete }: { entry: FarmActivityEntry; kind: ReturnType<typeof findAnimalOption>['kind']; onDelete: () => void }) {
+interface EntryRowProps {
+  entry: FarmActivityEntry
+  kind: ReturnType<typeof findAnimalOption>['kind']
+  activityName: string
+  onEdit: () => void
+  onDelete: () => void
+}
+
+function EntryRow({ entry, kind, activityName, onEdit, onDelete }: EntryRowProps) {
   const title = kind === 'milk'
-    ? `${entry.animalName || 'Cow'} · ${formatQty(entryLitres(entry))} L`
+    ? `${entry.animalName || activityName || 'Cow'} · ${formatQty(entryLitres(entry))} L`
     : kind === 'egg'
       ? `${entry.variant ?? 'Poultry'} · ${entry.eggCount ?? 0} eggs`
       : `${entry.count ?? 0} count`
   const detail = kind === 'milk'
-    ? `Morning ${formatQty(entry.morningLitres ?? 0)} L + Evening ${formatQty(entry.eveningLitres ?? 0)} L @ ${money(entry.pricePerLitre ?? 0)}/L`
+    ? `@ ${money(entry.pricePerLitre ?? 0)}/L`
     : kind === 'egg'
       ? `${entry.eggCount ?? 0} eggs @ ${money(entry.pricePerEgg ?? 0)}/egg`
       : (entry.notes || 'Livestock log entry')
@@ -377,7 +438,7 @@ function EntryRow({ entry, kind, onDelete }: { entry: FarmActivityEntry; kind: R
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold text-ink-900">
           <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-500">
-            <CalendarDays className="h-3.5 w-3.5" /> {formatDate(entry.date)}
+            <CalendarDays className="h-3.5 w-3.5" /> {formatDate(entry.date)}{entry.time ? ` · ${entry.time}` : ''}
           </span>
           <span>{title}</span>
         </p>
@@ -388,8 +449,17 @@ function EntryRow({ entry, kind, onDelete }: { entry: FarmActivityEntry; kind: R
           </p>
         )}
       </div>
-      <div className="flex items-center gap-2">
-        <span className="font-display text-base font-extrabold text-ink-900">{money(entry.revenue)}</span>
+      <div className="flex items-center gap-1">
+        <span className="mr-1 font-display text-base font-extrabold text-ink-900">{money(entry.revenue)}</span>
+        <button
+          type="button"
+          onClick={onEdit}
+          className="rounded-lg p-2 text-ink-400 transition hover:bg-ink-50 hover:text-ink-900"
+          aria-label={`Edit entry from ${formatDate(entry.date)}`}
+          title="Edit entry"
+        >
+          <Pencil className="h-4 w-4" />
+        </button>
         <button
           type="button"
           onClick={onDelete}
@@ -406,7 +476,9 @@ function EntryRow({ entry, kind, onDelete }: { entry: FarmActivityEntry; kind: R
 
 interface MilkEntryInput {
   date: string
+  time: string
   animalName?: string
+  litres?: number
   morningLitres?: number
   eveningLitres?: number
   pricePerLitre?: number
@@ -492,48 +564,55 @@ function LitresStepper({ label, value, onChange }: { label: string; value: strin
   )
 }
 
-function MilkForm({ userId, onAdd, onSaved }: { userId: string; onAdd: (input: MilkEntryInput) => void; onSaved?: () => void }) {
+function MilkForm({ userId, activityName, entry, onAdd, onUpdate, onSaved }: {
+  userId: string
+  activityName: string
+  entry?: FarmActivityEntry | null
+  onAdd: (input: MilkEntryInput) => void
+  onUpdate: (input: EntryPatch) => void
+  onSaved?: () => void
+}) {
   const toast = useToast()
+  const editing = Boolean(entry)
   const saved = readSavedPrice(userId, 'milk')
-  const [animalName, setAnimalName] = useState('')
-  const [morning, setMorning] = useState('')
-  const [evening, setEvening] = useState('')
-  const [price, setPrice] = useState(saved)
+  const initialLitres = entry ? entryLitres(entry) : 0
+  const [litres, setLitres] = useState(initialLitres > 0 ? String(initialLitres) : '')
+  const [price, setPrice] = useState(entry ? (entry.pricePerLitre !== undefined ? String(entry.pricePerLitre) : '') : saved)
   const [alwaysPrice, setAlwaysPrice] = useState(Boolean(saved))
-  const [date, setDate] = useState(todayISO())
-  const [cost, setCost] = useState('')
+  const [date, setDate] = useState(entry?.date ?? todayISO())
+  const [time, setTime] = useState(entry?.time ?? (entry ? '' : nowTime()))
   const [error, setError] = useState('')
 
-  const morningNum = inputNum(morning) ?? 0
-  const eveningNum = inputNum(evening) ?? 0
+  const litresNum = inputNum(litres) ?? 0
   const priceNum = inputNum(price) ?? 0
-  const totalLitres = round2(morningNum + eveningNum)
-  const previewRevenue = round2(totalLitres * priceNum)
+  const previewRevenue = round2(litresNum * priceNum)
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!animalName.trim()) return setError('Enter the animal name.')
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setError('Choose a date for this entry.')
-    if (totalLitres <= 0) return setError('Enter morning or evening litres.')
+    if (!TIME_PATTERN.test(time)) return setError('Choose a time for this entry.')
+    if (litresNum <= 0) return setError('Enter litres for this entry.')
     if (priceNum <= 0) return setError('Enter the price per litre.')
-    const costNum = inputNum(cost)
-    if (cost.trim() !== '' && (costNum === undefined || costNum < 0)) return setError('Enter a valid feed or expense amount.')
 
     savePrice(userId, 'milk', alwaysPrice ? String(priceNum) : '')
-    const revenue = round2(totalLitres * priceNum)
-    onAdd({
+    const payload: MilkEntryInput = {
       date,
-      animalName: animalName.trim(),
-      morningLitres: morningNum,
-      eveningLitres: eveningNum,
+      time,
+      animalName: activityName.trim() || entry?.animalName || 'Cow',
+      litres: litresNum,
+      morningLitres: undefined,
+      eveningLitres: undefined,
       pricePerLitre: priceNum,
-      revenue,
-      cost: costNum && costNum > 0 ? costNum : undefined,
-    })
-    toast(`Milk entry saved for ${formatDate(date)}`)
-    setMorning('')
-    setEvening('')
-    setCost('')
+      revenue: previewRevenue,
+      cost: undefined,
+    }
+    if (editing) {
+      onUpdate(payload)
+      toast(`Milk entry updated for ${formatDate(date)}`)
+    } else {
+      onAdd(payload)
+      toast(`Milk entry saved for ${formatDate(date)}`)
+    }
     setError('')
     onSaved?.()
   }
@@ -541,23 +620,17 @@ function MilkForm({ userId, onAdd, onSaved }: { userId: string; onAdd: (input: M
   return (
     <form onSubmit={submit} className="grid gap-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Animal name">
-          <input className="input" value={animalName} onChange={(e) => { setAnimalName(e.target.value); setError('') }} placeholder="e.g. Lakshmi" />
-        </Field>
         <Field label="Date">
           <input type="date" className="input" value={date} onChange={(e) => { setDate(e.target.value); setError('') }} />
         </Field>
-        <Field label="Morning litres">
-          <LitresStepper label="Morning litres" value={morning} onChange={(value) => { setMorning(value); setError('') }} />
+        <Field label="Time">
+          <input type="time" className="input" value={time} onChange={(e) => { setTime(e.target.value); setError('') }} />
         </Field>
-        <Field label="Evening litres">
-          <LitresStepper label="Evening litres" value={evening} onChange={(value) => { setEvening(value); setError('') }} />
+        <Field label="Litres" className="sm:col-span-2">
+          <LitresStepper label="Litres" value={litres} onChange={(value) => { setLitres(value); setError('') }} />
         </Field>
-        <Field label="Price per litre (₹)">
+        <Field label="Price per litre (₹)" className="sm:col-span-2">
           <input type="number" min={0} step="0.5" inputMode="decimal" className="input" value={price} onChange={(e) => { setPrice(e.target.value); setError('') }} placeholder="e.g. 45" />
-        </Field>
-        <Field label="Feed / expense (₹)" hint="Optional. Used for net profit.">
-          <input type="number" min={0} step="1" inputMode="decimal" className="input" value={cost} onChange={(e) => { setCost(e.target.value); setError('') }} placeholder="Optional" />
         </Field>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -565,15 +638,17 @@ function MilkForm({ userId, onAdd, onSaved }: { userId: string; onAdd: (input: M
           <input type="checkbox" className="h-4 w-4 accent-brand-500" checked={alwaysPrice} onChange={(e) => setAlwaysPrice(e.target.checked)} />
           Always use this price
         </label>
-        {totalLitres > 0 && priceNum > 0 && (
+        {litresNum > 0 && priceNum > 0 && (
           <p className="text-xs font-semibold text-brand-700">
-            {formatQty(totalLitres)} L × {money(priceNum)} = {money(previewRevenue)}
+            {formatQty(litresNum)} L × {money(priceNum)} = {money(previewRevenue)}
           </p>
         )}
       </div>
       {error && <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700" role="alert">{error}</p>}
       <div className="flex justify-end">
-        <button type="submit" className="btn-primary"><Plus className="h-4 w-4" /> Add milk entry</button>
+        <button type="submit" className="btn-primary">
+          {editing ? <><Check className="h-4 w-4" /> Save changes</> : <><Plus className="h-4 w-4" /> Add milk entry</>}
+        </button>
       </div>
     </form>
   )
@@ -588,15 +663,22 @@ interface EggEntryInput {
   cost?: number
 }
 
-function EggForm({ userId, onAdd, onSaved }: { userId: string; onAdd: (input: EggEntryInput) => void; onSaved?: () => void }) {
+function EggForm({ userId, entry, onAdd, onUpdate, onSaved }: {
+  userId: string
+  entry?: FarmActivityEntry | null
+  onAdd: (input: EggEntryInput) => void
+  onUpdate: (input: EntryPatch) => void
+  onSaved?: () => void
+}) {
   const toast = useToast()
+  const editing = Boolean(entry)
   const saved = readSavedPrice(userId, 'egg')
-  const [variant, setVariant] = useState<PoultryVariant>(POULTRY_VARIANTS[0])
-  const [eggCount, setEggCount] = useState('')
-  const [price, setPrice] = useState(saved)
+  const [variant, setVariant] = useState<PoultryVariant>(entry?.variant ?? POULTRY_VARIANTS[0])
+  const [eggCount, setEggCount] = useState(entry?.eggCount !== undefined ? String(entry.eggCount) : '')
+  const [price, setPrice] = useState(entry ? (entry.pricePerEgg !== undefined ? String(entry.pricePerEgg) : '') : saved)
   const [alwaysPrice, setAlwaysPrice] = useState(Boolean(saved))
-  const [date, setDate] = useState(todayISO())
-  const [cost, setCost] = useState('')
+  const [date, setDate] = useState(entry?.date ?? todayISO())
+  const [cost, setCost] = useState(entry?.cost !== undefined ? String(entry.cost) : '')
   const [error, setError] = useState('')
 
   const countNum = inputNum(eggCount) ?? 0
@@ -612,17 +694,21 @@ function EggForm({ userId, onAdd, onSaved }: { userId: string; onAdd: (input: Eg
     if (cost.trim() !== '' && (costNum === undefined || costNum < 0)) return setError('Enter a valid feed or expense amount.')
 
     savePrice(userId, 'egg', alwaysPrice ? String(priceNum) : '')
-    onAdd({
+    const payload: EggEntryInput = {
       date,
       variant,
       eggCount: countNum,
       pricePerEgg: priceNum,
-      revenue: round2(countNum * priceNum),
+      revenue: previewRevenue,
       cost: costNum && costNum > 0 ? costNum : undefined,
-    })
-    toast(`Egg entry saved for ${formatDate(date)}`)
-    setEggCount('')
-    setCost('')
+    }
+    if (editing) {
+      onUpdate(payload)
+      toast(`Egg entry updated for ${formatDate(date)}`)
+    } else {
+      onAdd(payload)
+      toast(`Egg entry saved for ${formatDate(date)}`)
+    }
     setError('')
     onSaved?.()
   }
@@ -661,7 +747,9 @@ function EggForm({ userId, onAdd, onSaved }: { userId: string; onAdd: (input: Eg
       </div>
       {error && <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700" role="alert">{error}</p>}
       <div className="flex justify-end">
-        <button type="submit" className="btn-primary"><Plus className="h-4 w-4" /> Add egg entry</button>
+        <button type="submit" className="btn-primary">
+          {editing ? <><Check className="h-4 w-4" /> Save changes</> : <><Plus className="h-4 w-4" /> Add egg entry</>}
+        </button>
       </div>
     </form>
   )
@@ -675,13 +763,19 @@ interface LivestockEntryInput {
   cost?: number
 }
 
-function LivestockForm({ onAdd, onSaved }: { onAdd: (input: LivestockEntryInput) => void; onSaved?: () => void }) {
+function LivestockForm({ entry, onAdd, onUpdate, onSaved }: {
+  entry?: FarmActivityEntry | null
+  onAdd: (input: LivestockEntryInput) => void
+  onUpdate: (input: EntryPatch) => void
+  onSaved?: () => void
+}) {
   const toast = useToast()
-  const [date, setDate] = useState(todayISO())
-  const [count, setCount] = useState('1')
-  const [notes, setNotes] = useState('')
-  const [revenue, setRevenue] = useState('')
-  const [cost, setCost] = useState('')
+  const editing = Boolean(entry)
+  const [date, setDate] = useState(entry?.date ?? todayISO())
+  const [count, setCount] = useState(entry ? String(entry.count ?? 0) : '1')
+  const [notes, setNotes] = useState(entry?.notes ?? '')
+  const [revenue, setRevenue] = useState(entry ? String(entry.revenue ?? '') : '')
+  const [cost, setCost] = useState(entry?.cost !== undefined ? String(entry.cost) : '')
   const [error, setError] = useState('')
 
   const submit = (e: FormEvent) => {
@@ -694,18 +788,20 @@ function LivestockForm({ onAdd, onSaved }: { onAdd: (input: LivestockEntryInput)
     const costNum = inputNum(cost)
     if (cost.trim() !== '' && (costNum === undefined || costNum < 0)) return setError('Enter a valid expense amount.')
 
-    onAdd({
+    const payload: LivestockEntryInput = {
       date,
       count: countNum ?? 0,
       notes: notes.trim() || undefined,
       revenue: round2(revenueNum ?? 0),
       cost: costNum && costNum > 0 ? costNum : undefined,
-    })
-    toast(`Log entry saved for ${formatDate(date)}`)
-    setCount('1')
-    setNotes('')
-    setRevenue('')
-    setCost('')
+    }
+    if (editing) {
+      onUpdate(payload)
+      toast(`Log entry updated for ${formatDate(date)}`)
+    } else {
+      onAdd(payload)
+      toast(`Log entry saved for ${formatDate(date)}`)
+    }
     setError('')
     onSaved?.()
   }
@@ -731,7 +827,9 @@ function LivestockForm({ onAdd, onSaved }: { onAdd: (input: LivestockEntryInput)
       </div>
       {error && <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700" role="alert">{error}</p>}
       <div className="flex justify-end">
-        <button type="submit" className="btn-primary"><Plus className="h-4 w-4" /> Add log entry</button>
+        <button type="submit" className="btn-primary">
+          {editing ? <><Check className="h-4 w-4" /> Save changes</> : <><Plus className="h-4 w-4" /> Add log entry</>}
+        </button>
       </div>
     </form>
   )

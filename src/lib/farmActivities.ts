@@ -51,7 +51,7 @@ export const money = (value: number) =>
   }).format(Number.isFinite(value) ? value : 0)
 
 export const entryLitres = (entry: FarmActivityEntry) =>
-  (entry.morningLitres ?? 0) + (entry.eveningLitres ?? 0)
+  entry.litres ?? ((entry.morningLitres ?? 0) + (entry.eveningLitres ?? 0))
 
 export const entryNet = (entry: FarmActivityEntry) => entry.revenue - (entry.cost ?? 0)
 
@@ -110,9 +110,9 @@ const csvCell = (value: string | number | undefined | null) => {
 
 export function activitiesToCsv(activities: FarmActivity[]) {
   const headers = [
-    'Activity', 'Animal Type', 'Date', 'Entry Type', 'Animal Name / Variant',
-    'Morning Litres', 'Evening Litres', 'Total Litres', 'Egg Count',
-    'Price per Unit', 'Count', 'Revenue (INR)', 'Feed / Expense (INR)', 'Net (INR)', 'Notes',
+    'Activity', 'Animal Type', 'Date', 'Time', 'Entry Type', 'Animal Name / Variant',
+    'Litres', 'Egg Count', 'Price per Unit', 'Count', 'Revenue (INR)',
+    'Feed / Expense (INR)', 'Net (INR)', 'Notes',
   ]
   const rows: (string | number)[][] = [headers]
   for (const activity of activities) {
@@ -126,10 +126,9 @@ export function activitiesToCsv(activities: FarmActivity[]) {
         activity.name,
         `${option.label} (${option.native})`,
         entry.date,
+        kind === 'milk' ? (entry.time ?? '') : '',
         kind,
-        kind === 'milk' ? (entry.animalName ?? '') : kind === 'egg' ? (entry.variant ?? '') : '',
-        entry.morningLitres ?? '',
-        entry.eveningLitres ?? '',
+        kind === 'milk' ? (entry.animalName ?? activity.name) : kind === 'egg' ? (entry.variant ?? '') : '',
         totalLitres ?? '',
         entry.eggCount ?? '',
         price ?? '',

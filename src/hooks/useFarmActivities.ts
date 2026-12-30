@@ -10,7 +10,9 @@ import {
 
 interface AddEntryInput {
   date: string
+  time?: string
   animalName?: string
+  litres?: number
   morningLitres?: number
   eveningLitres?: number
   pricePerLitre?: number
@@ -22,6 +24,8 @@ interface AddEntryInput {
   revenue: number
   cost?: number
 }
+
+type EntryPatch = Partial<Omit<FarmActivityEntry, 'id' | 'createdAt'>>
 
 function nextActivityName(activities: FarmActivity[]) {
   const used = new Set(activities.map((a) => a.name.trim().toLowerCase()))
@@ -112,6 +116,24 @@ export function useFarmActivities(userId: string) {
     return entry
   }, [persist])
 
+  const updateEntry = useCallback((activityId: string, entryId: string, patch: EntryPatch) => {
+    let updated: FarmActivityEntry | undefined
+    const now = new Date().toISOString()
+    persist(activitiesRef.current.map((a) => {
+      if (a.id !== activityId) return a
+      return {
+        ...a,
+        entries: a.entries.map((entry) => {
+          if (entry.id !== entryId) return entry
+          updated = { ...entry, ...patch, id: entry.id, createdAt: entry.createdAt }
+          return updated
+        }),
+        updatedAt: now,
+      }
+    }))
+    return updated
+  }, [persist])
+
   const removeEntry = useCallback((activityId: string, entryId: string) => {
     persist(activitiesRef.current.map((a) => (
       a.id === activityId
@@ -120,7 +142,7 @@ export function useFarmActivities(userId: string) {
     )))
   }, [persist])
 
-  return { activities, addActivity, renameActivity, deleteActivity, addEntry, removeEntry }
+  return { activities, addActivity, renameActivity, deleteActivity, addEntry, updateEntry, removeEntry }
 }
 
 export const activityKindFor = (animalType: FarmAnimalType) => findAnimalOption(animalType).kind

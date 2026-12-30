@@ -18,13 +18,15 @@ function cleanEntry(raw) {
     createdAt: text(raw.createdAt, 40) || new Date().toISOString(),
     revenue: num(raw.revenue) ?? 0,
   }
+  const time = text(raw.time, 5)
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) entry.time = time
   const animalName = text(raw.animalName, 80)
   if (animalName) entry.animalName = animalName
   const notes = text(raw.notes, 300)
   if (notes) entry.notes = notes
   const variant = text(raw.variant, 30)
   if (variant) entry.variant = variant
-  for (const key of ['morningLitres', 'eveningLitres', 'pricePerLitre', 'eggCount', 'pricePerEgg', 'count', 'cost']) {
+  for (const key of ['litres', 'morningLitres', 'eveningLitres', 'pricePerLitre', 'eggCount', 'pricePerEgg', 'count', 'cost']) {
     const value = num(raw[key])
     if (value !== undefined) entry[key] = value
   }

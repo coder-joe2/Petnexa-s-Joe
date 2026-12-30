@@ -13,8 +13,6 @@ import { PET_TYPES } from '../data'
 import type { LitterAlert, PetType, Post } from '../types'
 import { initials, timeAgo } from '../lib/utils'
 
-const TAGS = ['Question', 'Health', 'Tips', 'Story']
-
 type CommunityTab = 'feed' | 'alerts' | 'store' | 'analyzer'
 const SECTIONS: { key: CommunityTab; label: string; icon: LucideIcon }[] = [
   { key: 'feed', label: 'Feed', icon: MessageCircle },
@@ -66,7 +64,6 @@ function Feed() {
   const farmer = isFarmer(user)
   const [posts, setPosts] = useState<Post[] | null>(null)
   const [text, setText] = useState('')
-  const [tag, setTag] = useState(TAGS[0])
   const [openId, setOpenId] = useState<string | null>(null)
   const [comment, setComment] = useState('')
 
@@ -84,7 +81,7 @@ function Feed() {
     e.preventDefault()
     if (!text.trim()) return
     try {
-      const created = await api<Post>('/posts', 'POST', { text: text.trim(), tag })
+      const created = await api<Post>('/posts', 'POST', { text: text.trim() })
       setPosts((p) => [created, ...(p ?? [])])
       setText('')
       toast('Posted to the community')
@@ -109,12 +106,7 @@ function Feed() {
     <div className="mx-auto grid max-w-2xl gap-4">
       <form onSubmit={publish} className="card animate-fade-up p-4 sm:p-5">
         <textarea className="input min-h-20 resize-y" value={text} onChange={(e) => setText(e.target.value)} placeholder={farmer ? 'Share something with the community…' : 'Share something with other pet parents…'} maxLength={400} />
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5">
-            {TAGS.map((t) => (
-              <button type="button" key={t} onClick={() => setTag(t)} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${tag === t ? 'bg-ink-900 text-white' : 'bg-ink-100 text-ink-700 hover:bg-ink-200'}`}>{t}</button>
-            ))}
-          </div>
+        <div className="mt-3 flex justify-end">
           <button className="btn-primary" disabled={!text.trim()}><Send className="h-4 w-4" /> Post</button>
         </div>
       </form>

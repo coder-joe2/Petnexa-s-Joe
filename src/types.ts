@@ -18,8 +18,10 @@ export type PoultryVariant = 'Naattu Kozhi' | 'Broiler' | 'Layer'
 export interface FarmActivityEntry {
   id: string
   date: string
+  time?: string
   createdAt: string
   animalName?: string
+  litres?: number
   morningLitres?: number
   eveningLitres?: number
   pricePerLitre?: number
