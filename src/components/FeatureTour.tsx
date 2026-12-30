@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react'
 import type { SignupRole } from '../types'
 
@@ -71,20 +71,67 @@ function stepsForRole(role: SignupRole): TourStep[] {
 }
 
 function findVisibleTarget(selector: string): HTMLElement | null {
-  const nodes = Array.from(document.querySelectorAll<HTMLElement>(selector))
-  return (
-    nodes.find((el) => {
-      const rect = el.getBoundingClientRect()
-      if (rect.width <= 0 || rect.height <= 0) return false
-      const style = window.getComputedStyle(el)
-      return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) !== 0
-    }) ?? null
-  )
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const nodes = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter((el) => {
+    if (!el.isConnected) return false
+    const rect = el.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return false
+    const style = window.getComputedStyle(el)
+    return (
+      style.display !== 'none' &&
+      style.visibility !== 'hidden' &&
+      Number(style.opacity) !== 0 &&
+      el.getClientRects().length > 0
+    )
+  })
+  if (nodes.length <= 1) return nodes[0] ?? null
+  // Desktop and mobile navigation can both exist in the DOM; pick the one that is
+  // actually visible in the viewport.
+  const visibleArea = (el: HTMLElement) => {
+    const rect = el.getBoundingClientRect()
+    const width = Math.max(0, Math.min(rect.right, vw) - Math.max(rect.left, 0))
+    const height = Math.max(0, Math.min(rect.bottom, vh) - Math.max(rect.top, 0))
+    return width * height
+  }
+  return nodes.reduce((best, el) => (visibleArea(el) > visibleArea(best) ? el : best))
+}
+
+function scrollTargetIntoView(selector: string) {
+  const target = findVisibleTarget(selector)
+  if (!target) return
+  // Sticky header and fixed bottom navigation are already pinned in the viewport.
+  if (target.closest('header, nav[aria-label="Mobile bottom navigation"]')) return
+  const root = document.documentElement
+  const previous = root.style.scrollBehavior
+  // Override the global smooth scrolling so the measurement below is immediate.
+  root.style.scrollBehavior = 'auto'
+  target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'auto' })
+  root.style.scrollBehavior = previous
 }
 
 interface Layout {
   spotlight: { top: number; left: number; width: number; height: number } | null
   card: { top: number; left: number; width: number }
+}
+
+function sameLayout(a: Layout, b: Layout) {
+  const spotA = a.spotlight
+  const spotB = b.spotlight
+  const sameSpot =
+    spotA === spotB ||
+    (spotA !== null &&
+      spotB !== null &&
+      Math.abs(spotA.top - spotB.top) < 0.5 &&
+      Math.abs(spotA.left - spotB.left) < 0.5 &&
+      Math.abs(spotA.width - spotB.width) < 0.5 &&
+      Math.abs(spotA.height - spotB.height) < 0.5)
+  return (
+    sameSpot &&
+    Math.abs(a.card.top - b.card.top) < 0.5 &&
+    Math.abs(a.card.left - b.card.left) < 0.5 &&
+    Math.abs(a.card.width - b.card.width) < 0.5
+  )
 }
 
 interface Props {
@@ -98,29 +145,27 @@ export default function FeatureTour({ role, onComplete }: Props) {
   const [index, setIndex] = useState(0)
   const [busy, setBusy] = useState(false)
   const [layout, setLayout] = useState<Layout>({ spotlight: null, card: { top: 24, left: 24, width: 360 } })
+  const layoutRef = useRef(layout)
   const cardRef = useRef<HTMLDivElement>(null)
   const step = steps[index]
   const last = index === steps.length - 1
 
-  // Keep the page still while the spotlight walks through the layout.
-  useEffect(() => {
-    const previous = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = previous
-    }
+  const applyLayout = useCallback((next: Layout) => {
+    if (sameLayout(layoutRef.current, next)) return
+    layoutRef.current = next
+    setLayout(next)
   }, [])
 
   const updateLayout = useCallback(() => {
     const vw = window.innerWidth
     const vh = window.innerHeight
     const margin = 16
-    const width = Math.min(360, vw - margin * 2)
+    const width = Math.min(360, Math.max(0, vw - margin * 2))
     const target = findVisibleTarget(`[data-tour="${step.target}"]`)
     const cardHeight = cardRef.current?.offsetHeight ?? 210
 
     if (!target) {
-      setLayout({
+      applyLayout({
         spotlight: null,
         card: { top: Math.max(margin, vh / 2 - cardHeight / 2), left: Math.max(margin, (vw - width) / 2), width },
       })
@@ -128,46 +173,109 @@ export default function FeatureTour({ role, onComplete }: Props) {
     }
 
     const rect = target.getBoundingClientRect()
-    const pad = 8
+    const pad = 10
+    const left = Math.max(0, rect.left - pad)
+    const top = Math.max(0, rect.top - pad)
+    const right = Math.min(vw, rect.right + pad)
+    const bottom = Math.min(vh, rect.bottom + pad)
     const spotlight = {
-      top: Math.max(0, rect.top - pad),
-      left: Math.max(0, rect.left - pad),
-      width: Math.min(vw, rect.width + pad * 2),
-      height: Math.min(vh, rect.height + pad * 2),
+      top,
+      left,
+      width: Math.max(0, right - left),
+      height: Math.max(0, bottom - top),
     }
 
-    let top: number
+    const gap = 14
+    let cardTop: number
     if (step.placement === 'center') {
-      top = vh / 2 - cardHeight / 2
-    } else if (rect.top + rect.height > vh - 120) {
-      // Bottom navigation: sit the card just above it.
-      top = rect.top - cardHeight - 18
-    } else if (rect.top < 120) {
-      // Top navigation: sit the card just below it.
-      top = rect.bottom + 18
-    } else if (rect.bottom + cardHeight + 24 < vh) {
-      top = rect.bottom + 18
+      cardTop = vh / 2 - cardHeight / 2
     } else {
-      top = rect.top - cardHeight - 18
+      const below = spotlight.top + spotlight.height + gap
+      const above = spotlight.top - gap - cardHeight
+      const spaceBelow = vh - margin - below
+      const spaceAbove = above - margin
+      if (spaceBelow >= cardHeight) cardTop = below
+      else if (spaceAbove >= cardHeight) cardTop = above
+      else if (spaceBelow >= spaceAbove) cardTop = below
+      else cardTop = above
     }
-    top = Math.min(Math.max(margin, top), Math.max(margin, vh - cardHeight - margin))
-    const left = Math.min(Math.max(margin, rect.left + rect.width / 2 - width / 2), Math.max(margin, vw - width - margin))
+    cardTop = Math.min(Math.max(margin, cardTop), Math.max(margin, vh - cardHeight - margin))
+    const cardLeft = Math.min(
+      Math.max(margin, spotlight.left + spotlight.width / 2 - width / 2),
+      Math.max(margin, vw - width - margin),
+    )
 
-    setLayout({ spotlight, card: { top, left, width } })
-  }, [step])
+    applyLayout({ spotlight, card: { top: cardTop, left: cardLeft, width } })
+  }, [applyLayout, step])
 
-  // Measure after the card content changes, then keep it anchored on resize.
+  // Scroll the current target into view before measuring, then keep the cutout
+  // anchored while the page slides in, resizes or scrolls.
   useLayoutEffect(() => {
-    updateLayout()
-    const frame = requestAnimationFrame(updateLayout)
-    const second = requestAnimationFrame(() => requestAnimationFrame(updateLayout))
-    window.addEventListener('resize', updateLayout)
+    const selector = `[data-tour="${step.target}"]`
+    scrollTargetIntoView(selector)
+
+    let frame = 0
+    let settleFrame = 0
+    let scheduled = 0
+    const measure = () => updateLayout()
+    measure()
+    frame = requestAnimationFrame(measure)
+
+    // Route changes animate <main> for ~280ms; keep measuring until the target
+    // rect stops moving so the spotlight never lags behind the element.
+    const startedAt = performance.now()
+    let lastKey = ''
+    let stableFrames = 0
+    const settle = () => {
+      measure()
+      const target = findVisibleTarget(selector)
+      const rect = target?.getBoundingClientRect()
+      const key = rect
+        ? `${rect.top.toFixed(1)}:${rect.left.toFixed(1)}:${rect.width.toFixed(1)}:${rect.height.toFixed(1)}:${window.scrollY}`
+        : ''
+      if (key === lastKey) stableFrames += 1
+      else {
+        stableFrames = 0
+        lastKey = key
+      }
+      if (stableFrames < 4 && performance.now() - startedAt < 900) {
+        settleFrame = requestAnimationFrame(settle)
+      }
+    }
+    settleFrame = requestAnimationFrame(settle)
+
+    const onViewportChange = () => {
+      if (scheduled) cancelAnimationFrame(scheduled)
+      scheduled = requestAnimationFrame(() => {
+        scheduled = 0
+        measure()
+      })
+    }
+    window.addEventListener('resize', onViewportChange)
+    window.addEventListener('scroll', onViewportChange, true)
+    const viewport = window.visualViewport
+    viewport?.addEventListener('resize', onViewportChange)
+    viewport?.addEventListener('scroll', onViewportChange)
+
+    let observer: ResizeObserver | undefined
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(onViewportChange)
+      if (cardRef.current) observer.observe(cardRef.current)
+      const target = findVisibleTarget(selector)
+      if (target) observer.observe(target)
+    }
+
     return () => {
       cancelAnimationFrame(frame)
-      cancelAnimationFrame(second)
-      window.removeEventListener('resize', updateLayout)
+      cancelAnimationFrame(settleFrame)
+      if (scheduled) cancelAnimationFrame(scheduled)
+      window.removeEventListener('resize', onViewportChange)
+      window.removeEventListener('scroll', onViewportChange, true)
+      viewport?.removeEventListener('resize', onViewportChange)
+      viewport?.removeEventListener('scroll', onViewportChange)
+      observer?.disconnect()
     }
-  }, [updateLayout])
+  }, [step, updateLayout])
 
   const finish = async () => {
     if (busy) return
@@ -199,7 +307,8 @@ export default function FeatureTour({ role, onComplete }: Props) {
       {layout.spotlight && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed rounded-2xl border-2 border-brand-400 transition-all duration-300 ease-out"
+          data-tour-spotlight
+          className="pointer-events-none fixed rounded-2xl border-2 border-brand-500"
           style={{
             top: layout.spotlight.top,
             left: layout.spotlight.left,

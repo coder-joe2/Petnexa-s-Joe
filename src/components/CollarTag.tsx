@@ -13,7 +13,7 @@ export default function CollarTag({ name = 'Bruno', sub = 'Labrador · call Priy
           <div className="flex justify-center">
             <QRCodeSVG value={value} size={160} level="M" fgColor="#0e2a30" bgColor="transparent" />
           </div>
-          <span className="absolute inset-x-3 h-0.5 animate-scan rounded bg-brand-500 shadow-[0_0_12px_2px_rgba(249,115,22,.7)]" />
+          <span className="absolute inset-x-3 h-0.5 animate-scan rounded bg-brand-500 shadow-[0_0_12px_2px_rgba(251,143,56,.7)]" />
         </div>
         <p className="mt-4 text-center font-display text-lg font-bold text-ink-900">{name}</p>
         <p className="text-center text-xs text-ink-500">{sub}</p>

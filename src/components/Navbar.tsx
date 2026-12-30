@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, CalendarDays, CheckCheck, ClipboardList, Clock, Home, Info, LayoutGrid, LogIn, LogOut, Menu, PawPrint, QrCode, ShoppingBag, ShoppingCart, ShieldCheck, Sparkles, Syringe, Trash2, User as UserIcon, Users, X, type LucideIcon } from 'lucide-react'
+import { Bell, CalendarDays, CheckCheck, ClipboardList, Clock, Home, Info, LayoutGrid, LogIn, LogOut, Menu, PawPrint, QrCode, ShoppingBag, ShoppingCart, ShieldCheck, Syringe, Trash2, User as UserIcon, Users, X, type LucideIcon } from 'lucide-react'
 import Logo from './Logo'
 import UserAvatar from './UserAvatar'
 import { useAuth } from '../context/AuthContext'
@@ -18,7 +18,6 @@ export const NAV: { route: Route; label: string; icon: LucideIcon }[] = [
   { route: 'emergency', label: 'Emergency QR', icon: QrCode },
   { route: 'community', label: 'Community', icon: Users },
   { route: 'store', label: 'Store', icon: ShoppingBag },
-  { route: 'analyzer', label: 'AI Analyzer', icon: Sparkles },
 ]
 
 export const FARMER_NAV: { route: Route; label: string; icon: LucideIcon }[] = [

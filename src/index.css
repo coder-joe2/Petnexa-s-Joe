@@ -4,35 +4,36 @@
 
 @layer base {
   :root {
-    --brand-50: 255 247 237;
-    --brand-100: 255 237 213;
-    --brand-200: 254 215 170;
-    --brand-300: 253 186 116;
-    --brand-400: 251 146 60;
-    --brand-500: 249 115 22;
-    --brand-600: 234 88 12;
-    --brand-700: 194 65 12;
-    --brand-800: 154 52 18;
-    --brand-900: 124 45 18;
+    /* Pet Owner theme: exact orange from the left paw / V stroke of the Vetzora logo (#FB8F38). */
+    --brand-50: 255 247 240;
+    --brand-100: 254 234 219;
+    --brand-200: 253 212 183;
+    --brand-300: 251 185 140;
+    --brand-400: 252 171 106;
+    --brand-500: 251 143 56;
+    --brand-600: 232 120 31;
+    --brand-700: 194 93 20;
+    --brand-800: 154 72 20;
+    --brand-900: 124 58 18;
   }
 
-  /* Farmer workspace: swap every brand accent to a cohesive leaf-green palette. */
+  /* Farmer workspace: exact leaf-green from the right leaf of the Vetzora logo (#37CE8E). */
   .farmer-theme {
-    --brand-50: 240 250 244;
-    --brand-100: 217 242 230;
-    --brand-200: 183 230 207;
-    --brand-300: 139 215 178;
-    --brand-400: 76 195 141;
-    --brand-500: 31 169 113;
-    --brand-600: 22 138 91;
-    --brand-700: 18 111 74;
-    --brand-800: 15 89 61;
-    --brand-900: 12 71 50;
+    --brand-50: 240 252 247;
+    --brand-100: 220 247 236;
+    --brand-200: 183 238 216;
+    --brand-300: 134 227 191;
+    --brand-400: 90 217 166;
+    --brand-500: 55 206 142;
+    --brand-600: 27 149 101;
+    --brand-700: 20 117 79;
+    --brand-800: 16 96 68;
+    --brand-900: 12 77 54;
   }
 
   html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; overscroll-behavior-x: none; }
   body { @apply bg-ink-50 font-sans text-ink-900 antialiased; overscroll-behavior-x: none; }
-  body.farmer-theme { background-color: #f2f9f5; }
+  body.farmer-theme { background-color: #f2fbf6; }
   h1, h2, h3, h4 { @apply font-display tracking-tight; }
   ::selection { @apply bg-brand-500 text-white; }
   :focus-visible { @apply outline-none ring-2 ring-brand-500 ring-offset-2; }
@@ -57,7 +58,7 @@
 /* Farmer palette details for shared surfaces and controls. */
 body.farmer-theme .card {
   border-color: rgb(var(--brand-100));
-  box-shadow: 0 1px 2px 0 rgb(18 111 74 / 0.06);
+  box-shadow: 0 1px 2px 0 rgb(var(--brand-600) / 0.06);
 }
 
 body.farmer-theme .btn-dark {

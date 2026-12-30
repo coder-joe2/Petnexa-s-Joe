@@ -47,7 +47,7 @@ export default function BottomNav({ route, onNavigate }: Props) {
       aria-label="Mobile bottom navigation"
       className={`fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden ${
         farmer
-          ? 'border-brand-100 bg-white/95 shadow-[0_-8px_24px_rgba(22,138,91,0.14)]'
+          ? 'border-brand-100 bg-white/95 shadow-[0_-8px_24px_rgba(55,206,142,0.16)]'
           : 'border-ink-100 bg-white/95 shadow-[0_-8px_24px_rgba(14,42,48,0.08)]'
       }`}
     >
