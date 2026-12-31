@@ -1,41 +1,47 @@
-import { ArrowRight, Check, QrCode, ShoppingBag, Sparkles, Syringe, Users, type LucideIcon } from 'lucide-react'
-import Reveal from '../components/Reveal'
+import { Activity, CalendarDays, ClipboardList, PawPrint, QrCode, ShoppingBag, Sparkles, Syringe, Users, type LucideIcon } from 'lucide-react'
 import type { Route } from '../hooks/useRoute'
 
-const FEATURES: { title: string; text: string; points: string[]; icon: LucideIcon; tone: string }[] = [
-  { title: 'Health records that stay organised', text: 'Keep each pet’s vaccination history in one record, ready for your next vet visit.', points: ['Past shots and upcoming boosters', 'Due and overdue status', 'Calendar view for each pet'], icon: Syringe, tone: 'bg-leaf-100' },
-  { title: 'An ID tag that speaks for your pet', text: 'Anyone who scans the collar tag can find out how to reach you.', points: ['Primary and alternate contacts', 'Vet and medical details', 'Download the tag as an image'], icon: QrCode, tone: 'bg-brand-100' },
-  { title: 'A closer look at your pet’s mood', text: 'Share a short video and get an AI reading of how your pet may be feeling. It is a guide, not a vet’s diagnosis.', points: ['Emotion summary', 'Confidence score and clues', 'Care tips'], icon: Sparkles, tone: 'bg-violet-100' },
-  { title: 'Pet parents helping pet parents', text: 'Ask questions, pass on what worked and follow litter news near you.', points: ['Posts and comments', 'Newborn litter alerts', 'Saved alerts'], icon: Users, tone: 'bg-sky-100' },
-  { title: 'Everyday supplies in one cart', text: 'Pick up what your pet needs while you manage their care.', points: ['Food and treats', 'Toys, beds and wear', 'Cart saved to your account'], icon: ShoppingBag, tone: 'bg-brand-50' },
+const GROUPS: [string, [LucideIcon, string, string][]][] = [
+  ['Health and safety', [
+    [Syringe, 'Vaccine tracker', 'Past shots, upcoming boosters and due status for pets.'],
+    [QrCode, 'Collar QR tag', 'A finder scans a pet’s tag to reach you.'],
+    [Sparkles, 'AI emotion analyzer', 'A guide to your pet’s mood, not a diagnosis.'],
+  ]],
+  ['Records and planning', [
+    [ClipboardList, 'Animal profiles', 'Each pet or farm animal with its breed and details.'],
+    [CalendarDays, 'Farm calendar', 'See upcoming farm work and care dates.'],
+    [Activity, 'Activity tracker', 'Record daily farm activities.'],
+  ]],
+  ['For everyone', [
+    [Users, 'Community', 'Ask questions and share what worked.'],
+    [PawPrint, 'Ask Vetzora', 'A chat assistant for quick questions.'],
+    [ShoppingBag, 'Pet store', 'Food, toys and care items in one cart.'],
+  ]],
 ]
 
-export default function Features({ onNavigate }: { onNavigate: (r: Route) => void }) {
+export default function Features(_: { onNavigate: (r: Route) => void }) {
   return (
-    <div className="container-x pb-10 pt-12">
-      <h1 className="max-w-2xl text-4xl font-extrabold sm:text-5xl">Care tools for every stage of pet life</h1>
-      <p className="mt-4 max-w-xl text-ink-500">From the first vaccine to the daily walk, here is what you can do with a free account.</p>
-
-      <div className="mt-10 grid gap-5">
-        {FEATURES.map((f) => (
-          <Reveal key={f.title}>
-            <section className={`grid gap-6 rounded-3xl p-6 sm:p-10 md:grid-cols-[1.3fr_1fr] md:items-center ${f.tone}`}>
-              <div>
-                <f.icon className="h-7 w-7" />
-                <h2 className="mt-4 text-2xl font-extrabold">{f.title}</h2>
-                <p className="mt-2 max-w-lg text-ink-700">{f.text}</p>
+    <div className="flex-1 bg-[radial-gradient(circle_at_15%_12%,#17707a,transparent_45%),radial-gradient(circle_at_90%_55%,#3f7d46aa,transparent_45%)] bg-[#0a2a30] px-4 py-12 text-white sm:px-8">
+      <header className="mx-auto max-w-3xl text-center">
+        <h1 className="text-3xl font-extrabold sm:text-5xl">Features for pets and farm animals</h1>
+        <p className="mt-4 leading-relaxed text-white/80">Tools to look after your pets and farm animals, all in one account.</p>
+      </header>
+      {GROUPS.map(([heading, cards]) => (
+        <section key={heading} className="mx-auto mt-12 max-w-6xl">
+          <h2 className="text-center text-2xl font-extrabold">{heading}</h2>
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            {cards.map(([Icon, label, text], i) => (
+              <div key={label} className="rounded-2xl border border-white/15 bg-white/5 p-6">
+                <span className={`inline-flex rounded-xl p-2.5 text-[#0e2a30] ${i === 1 ? 'bg-[#b9df6a]' : 'bg-[#ff9f45]'}`}>
+                  <Icon className="h-6 w-6" />
+                </span>
+                <h3 className="mt-4 text-lg font-bold">{label}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-white/70">{text}</p>
               </div>
-              <ul className="card grid gap-3 p-5 text-sm font-semibold">
-                {f.points.map((p) => (
-                  <li key={p} className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-leaf-600" />{p}</li>
-                ))}
-              </ul>
-            </section>
-          </Reveal>
-        ))}
-      </div>
-
-      <button onClick={() => onNavigate('register')} className="btn-primary mt-10 px-6 py-3">Create free account <ArrowRight className="h-4 w-4" /></button>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   )
 }
