@@ -1,49 +1,47 @@
-import { ArrowRight } from 'lucide-react'
-import Reveal from '../components/Reveal'
+import { CalendarDays, ClipboardList, PawPrint, QrCode, Sparkles, Syringe, Users, type LucideIcon } from 'lucide-react'
 import type { Route } from '../hooks/useRoute'
 
-const PRINCIPLES = [
-  ['Clarity', 'Important details should be easy to read and quick to find, especially when you are worried.'],
-  ['Responsibility', 'Good pet care is a habit. Timely vaccines and a readable ID tag are a strong start.'],
-  ['Community', 'Experience is worth sharing. A question answered by one owner can help many others.'],
+const GROUPS: [string, [LucideIcon, string, string][]][] = [
+  ['Why Vetzora', [
+    [ClipboardList, 'Records get lost', 'A vaccine card is misplaced or a care date slips by, for a pet or a farm animal.'],
+    [QrCode, 'Help comes late', 'A lost pet is found, but nobody knows whom to call.'],
+    [PawPrint, 'One place for all', 'Vetzora keeps each animal’s details, dates and notes together.'],
+  ]],
+  ['How it works', [
+    [Users, '1. Create your account', 'Choose pet parent or farmer.'],
+    [PawPrint, '2. Add your animals', 'Save name, type, breed and key details.'],
+    [CalendarDays, '3. Keep records current', 'Track care dates and check what comes next.'],
+  ]],
+  ['What we stand for', [
+    [Sparkles, 'Clarity', 'Important details are easy to find, even when you are worried.'],
+    [Syringe, 'Responsibility', 'Timely care and up to date records protect animals.'],
+    [Users, 'Community', 'One person’s experience can help many others.'],
+  ]],
 ]
 
-export default function About({ onNavigate }: { onNavigate: (r: Route) => void }) {
+export default function About(_: { onNavigate: (r: Route) => void }) {
   return (
-    <>
-      <section className="bg-ink-900 text-white">
-        <div className="container-x py-16 sm:py-24">
-          <h1 className="max-w-3xl animate-fade-up text-4xl font-extrabold sm:text-5xl">Making responsible pet care simpler</h1>
-          <p className="mt-5 max-w-2xl text-lg text-ink-300">A pet’s health history, emergency contacts and everyday needs are often scattered across papers, phones and memory. We bring them together.</p>
-        </div>
-      </section>
-
-      <div className="container-x pb-10 pt-12">
-        <Reveal>
-          <div className="grid gap-8 md:grid-cols-2">
-            <div>
-              <h2 className="text-2xl font-extrabold">The problem we work on</h2>
-              <p className="mt-3 text-ink-700">A vaccine card gets misplaced. A booster date slips by. A lost pet is found, but nobody knows whom to call. Small gaps in information can become serious problems.</p>
-            </div>
-            <div>
-              <h2 className="text-2xl font-extrabold">Our approach</h2>
-              <p className="mt-3 text-ink-700">One account holds what matters about your pet, and a tag on the collar makes your contact details reachable when you are not there.</p>
-            </div>
+    <div className="flex-1 bg-[radial-gradient(circle_at_15%_12%,#17707a,transparent_45%),radial-gradient(circle_at_90%_55%,#3f7d46aa,transparent_45%)] bg-[#0a2a30] px-4 py-12 text-white sm:px-8">
+      <header className="mx-auto max-w-3xl text-center">
+        <h1 className="text-3xl font-extrabold sm:text-5xl">About Vetzora</h1>
+        <p className="mt-4 leading-relaxed text-white/80">One place for the health and daily care of the animals who depend on you, at home and on the farm.</p>
+      </header>
+      {GROUPS.map(([heading, cards]) => (
+        <section key={heading} className="mx-auto mt-12 max-w-6xl">
+          <h2 className="text-center text-2xl font-extrabold">{heading}</h2>
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            {cards.map(([Icon, label, text], i) => (
+              <div key={label} className="rounded-2xl border border-white/15 bg-white/5 p-6">
+                <span className={`inline-flex rounded-xl p-2.5 text-[#0e2a30] ${i === 1 ? 'bg-[#b9df6a]' : 'bg-[#ff9f45]'}`}>
+                  <Icon className="h-6 w-6" />
+                </span>
+                <h3 className="mt-4 text-lg font-bold">{label}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-white/70">{text}</p>
+              </div>
+            ))}
           </div>
-        </Reveal>
-
-        <h2 className="mt-16 text-3xl font-extrabold">What guides us</h2>
-        <dl className="mt-6 divide-y divide-ink-200 border-y border-ink-200">
-          {PRINCIPLES.map(([term, text]) => (
-            <div key={term} className="grid gap-2 py-6 md:grid-cols-[1fr_2fr]">
-              <dt className="font-display text-xl font-bold">{term}</dt>
-              <dd className="text-ink-700">{text}</dd>
-            </div>
-          ))}
-        </dl>
-
-        <button onClick={() => onNavigate('features')} className="btn-primary mt-10 px-6 py-3">See what you can do <ArrowRight className="h-4 w-4" /></button>
-      </div>
-    </>
+        </section>
+      ))}
+    </div>
   )
 }
